@@ -1,6 +1,8 @@
 package com.maxrave.simpmusic.ui.screen.library
 
 import androidx.compose.foundation.Image
+import com.maxrave.simpmusic.ui.component.CollectionCard
+import androidx.compose.foundation.lazy.LazyRow
 import org.jetbrains.compose.resources.pluralStringResource
 import com.maxrave.domain.data.model.library.LibraryCollectionPreview
 import com.maxrave.simpmusic.ui.component.WideCard
@@ -74,7 +76,6 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.list.MvListDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import com.maxrave.simpmusic.ui.screen.home.NeteaseAlbumRow
-import com.maxrave.simpmusic.ui.screen.home.NeteaseArtistRow
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LibraryGridDefaults
 import com.maxrave.simpmusic.ui.theme.typo
@@ -272,72 +273,91 @@ internal fun LibraryNeteaseTab(
                             ) {
                                 navController.navigate(PlaylistDestination(NETEASE_CLOUD_DISK_PLAYLIST_ID))
                             }
-                            if (subscribedMv != null) {
-                                WideCard(
-                                    title = stringResource(Res.string.favorite_mvs),
-                                    subtitle =
-                                        if (subscribedMv.first > 0) {
-                                            stringResource(Res.string.mv_count_short, subscribedMv.first.toString())
-                                        } else {
-                                            null
-                                        },
+                            // 收藏的视频 | 已关注:一行两张小卡(CollectionCard,已关注圆扇)
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                CollectionCard(
+                                    title = Res.string.favorite_mvs,
                                     preview =
-                                        LibraryCollectionPreview(
-                                            subscribedMv.first,
-                                            subscribedMv.second,
-                                        ),
+                                        subscribedMv?.let {
+                                            LibraryCollectionPreview(it.first, it.second)
+                                        },
+                                    countText =
+                                        subscribedMv?.takeIf { it.first > 0 }
+                                            ?.let { stringResource(Res.string.mv_count_short, it.first.toString()) },
+                                    round = false,
                                     container = libraryCardColor(),
+                                    modifier = Modifier.weight(1f),
                                 ) {
                                     navController.navigate(MvListDestination)
                                 }
-                            }
-                            WideCard(
-                                title = stringResource(Res.string.followed),
-                                subtitle = followedPreview?.count?.let { pluralStringResource(Res.plurals.library_artist_count, it, it) },
-                                preview = followedPreview,
-                                container = libraryCardColor(),
-                                round = true,
-                            ) {
-                                navController.navigate(
-                                    LibraryDynamicPlaylistDestination(
-                                        type = LibraryDynamicPlaylistType.Followed.toStringParams(),
-                                    ),
-                                )
+                                CollectionCard(
+                                    title = Res.string.followed,
+                                    preview = followedPreview,
+                                    countText =
+                                        followedPreview?.count?.let {
+                                            pluralStringResource(Res.plurals.library_artist_count, it, it)
+                                        },
+                                    round = true,
+                                    container = libraryCardColor(),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    navController.navigate(
+                                        LibraryDynamicPlaylistDestination(
+                                            type = LibraryDynamicPlaylistType.Followed.toStringParams(),
+                                        ),
+                                    )
+                                }
                             }
                         }
                     }
                     // "创建的歌单"分区常驻(用户 2026-09-21 定案):固定"新建歌单"入口 tile 置顶,
-                    // 无自建歌单也露出分区标题+入口
+                    // 无自建歌单也露出分区标题+入口。
+                    // 2026-11-28 二轮重构:歌单两分区改横滑货架(与收藏的专辑行/主页货架同款
+                    // LazyRow+160dp 方卡),纵向不再被大 tile 网格占满
                     item(span = { GridItemSpan(maxLineSpan) }, key = "netease_created_header") {
                         SectionHeader(stringResource(Res.string.created_playlists))
                     }
-                    item(key = "netease_create_playlist") {
-                        CreatePlaylistTile(onClick = { showCreatePlaylist = true })
-                    }
-                    items(ownPlaylists, key = { "netease_pl_${it.id}" }) { playlist ->
-                        NeteasePlaylistTile(
-                            playlist = playlist,
-                            likedPlaylistId = likedPlaylistId,
-                            ownPlaylistIds = ownPlaylistIds,
-                            navController = navController,
-                            onUnsubscribe = { unsubscribePlaylistTarget = playlist },
-                            onDelete = { deletePlaylistTarget = playlist },
-                        )
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "netease_created_shelf") {
+                        LazyRow {
+                            item(key = "netease_create_playlist") {
+                                CreatePlaylistTile(onClick = { showCreatePlaylist = true })
+                            }
+                            // forEach+item:LazyListScope.items 双重载在 grid 嵌套作用域里解析歧义
+                            ownPlaylists.forEach { playlist ->
+                                item(key = "netease_pl_${playlist.id}") {
+                                    NeteasePlaylistTile(
+                                        playlist = playlist,
+                                        likedPlaylistId = likedPlaylistId,
+                                        ownPlaylistIds = ownPlaylistIds,
+                                        navController = navController,
+                                        onUnsubscribe = { unsubscribePlaylistTarget = playlist },
+                                        onDelete = { deletePlaylistTarget = playlist },
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     if (collectedPlaylists.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }, key = "netease_collected_header") {
                             SectionHeader(stringResource(Res.string.collected_playlists))
                         }
-                        items(collectedPlaylists, key = { "netease_pl_${it.id}" }) { playlist ->
-                            NeteasePlaylistTile(
-                                playlist = playlist,
-                                likedPlaylistId = likedPlaylistId,
-                                ownPlaylistIds = ownPlaylistIds,
-                                navController = navController,
-                                onUnsubscribe = { unsubscribePlaylistTarget = playlist },
-                                onDelete = { deletePlaylistTarget = playlist },
-                            )
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "netease_collected_shelf") {
+                            LazyRow {
+                                // forEach+item:同上,避开 items 重载歧义
+                                collectedPlaylists.forEach { playlist ->
+                                    item(key = "netease_pl_${playlist.id}") {
+                                        NeteasePlaylistTile(
+                                            playlist = playlist,
+                                            likedPlaylistId = likedPlaylistId,
+                                            ownPlaylistIds = ownPlaylistIds,
+                                            navController = navController,
+                                            onUnsubscribe = { unsubscribePlaylistTarget = playlist },
+                                            onDelete = { deletePlaylistTarget = playlist },
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -348,19 +368,6 @@ internal fun LibraryNeteaseTab(
                                 albums = albumList,
                                 navController = navController,
                                 onAlbumLongClick = { album -> unsubscribeAlbumTarget = album },
-                                horizontalPadding = 0.dp,
-                            )
-                        }
-                    }
-
-                    // 关注的歌手沉底(用户偏好):歌单 → 收藏的专辑 → 关注的歌手
-                    if (artistList.isNotEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "netease_artists_row") {
-                            NeteaseArtistRow(
-                                title = stringResource(Res.string.followed),
-                                artists = artistList,
-                                showRank = false,
-                                navController = navController,
                                 horizontalPadding = 0.dp,
                             )
                         }
