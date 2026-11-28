@@ -15,12 +15,12 @@
 | 功能 | 隐藏方式 | 位置 | 时间/提交 | 恢复方法 |
 | --- | --- | --- | --- | --- |
 | Discord 集成整个设置区（登录行 + Rich Presence 开关） | `SHOW_DISCORD_SETTINGS = false` | `SettingScreen.kt`（常量区） | 2026-09-20, d00110e8 | 常量改 `true`。登录路由/VM 状态/RPC sender/kizzy 模块全保留 |
-| "备份已下载数据"开关（下载缓存并入备份 zip） | `SHOW_BACKUP_DOWNLOADED_SETTINGS = false` | `SettingScreen.kt`（常量区，紧随 Discord 门控） | 2026-09-20 | 常量改 `true`。DataStore 键（默认关）/`setBackupDownloaded`/备份管线分支全保留 |
+| "备份已下载数据"开关（下载缓存并入备份 zip） | **已物理删除**（2026-11-29，用户清理拍板：UI 行/VM 状态/`backupNative` 三端 `includeDownloaded` 参数与分支/AutoBackupWorker 同链/DataStore 键 core cfc0210b 全链清除） | 原 `SettingScreen.kt` 常量区 | 2026-09-20 隐藏 → 2026-11-29 删净 | 无需恢复；备份 zip 从此恒不含下载数据（与隐藏期实际行为一致） |
 | "导入播放列表"（从 Spotify/其它 YT 客户端迁移歌单） | `SHOW_IMPORT_PLAYLIST_SETTINGS = false` | `SettingScreen.kt`（常量区；行 + 工具链接说明文本 + 文件选择 launcher 一并门控） | 2026-09-20 | 常量改 `true`。`ImportViewModel`/进度弹窗/解析管线全保留 |
 | "离线时继续展示您的 YouTube 播放列表"（`keep_your_youtube_playlist_offline`） | `SHOW_KEEP_YOUTUBE_PLAYLIST_OFFLINE = false` | `SettingScreen.kt`（常量区，紧随导入播放列表门控） | 2026-09-20 | 常量改 `true`。DataStore 键/`setKeepYouTubePlaylistOffline`/`PlaylistRepositoryImpl` 离线回读分支全保留 |
 | "主歌词提供商"设置项 | 入口删除（无门控，恢复看 TODO） | `SettingScreen.kt`（已无引用）；唯一选择处 = 播放页三点菜单，且仅 YT 歌显示（网易歌走官方专线） | 2026-09-15, 9829c5b2 | 跨源歌词供应商（QQ/酷狗…）做好后，入口放回**播放页菜单**，设置页不恢复（决策见 AGENTS.md 跨源歌词 TODO） |
 | neteaseAutoSwitch（网易灰歌自动切 YT 源） | **已彻底删除**（SettingItem/VM 状态/setter 全部随 M9 三档 `neteaseUnavailableAction` 取代,2026-11-28 复核代码零引用,本行销账） | 原 `SettingScreen.kt` | 2026-09-15 隐藏 → M9 落地后语义被三档取代 → 逐步删净 | 无需恢复,M9 三档"无版权歌曲"设置项是继任 |
-| "设备"分区（登录同步：扫码把登录态发到桌面端） | `SHOW_LOGIN_SYNC_SETTINGS = false` | `SettingScreen.kt`（常量区，紧随 SHOW_KEEP_YOUTUBE_PLAYLIST_OFFLINE） | 2026-09-25 | 常量改 `true`。loginSync 模块/弹窗/QrScanner/双 VM 全保留；注意同步范围只有 YT/Spotify/Discord/Lastfm，无网易 cookie |
+| "设备"分区（登录同步：扫码把登录态发到桌面端） | **已恢复显示**（`SHOW_LOGIN_SYNC_SETTINGS = true`，2026-11-29 用户定案：duomusic:// 协议线已随 v3.13.0 发布，手机侧入口上线；模拟器实证分区渲染正常） | `SettingScreen.kt`（常量区） | 2026-09-25 隐藏 → 2026-11-29 恢复 | 已终态；注意同步范围只有 YT/Spotify/Discord/Lastfm，无网易 cookie |
 | 歌词罗马音弹窗长尾语言（印地/旁遮普/俄/乌/塞/保/白俄/吉尔吉斯/马其顿，共 9 项） | 弹窗选择列表精简为日/韩/中三项；副标题名单仍用全量映射 | `SettingScreen.kt` 的 `romanizationChoices` | 2026-09-25 | 列表加回对应 enum 项即可；enum/罗马音引擎/DataStore 全保留，已选长尾语言的老用户不受影响（confirm 保留未列出项） |
 | 上游开屏推广弹窗 ×3（分享歌词权限请求 1/15/45 次开启、作者博客推广 5 次、kotlin-footguns 求星 6/16/26/36/46 次） | 删除（触发链恢复 fork 原版只留 review 评分弹窗；三个 Dialog 组件文件物理删除） | `HomeScreen.kt` 的 `LaunchedEffect(openAppTime)`；组件原在 `ui/component/{ShareSavedLyricsDialog,BlogPromoDialog,FootgunsStarDialog}.kt` | 2026-09-25, 上游 v2.2.0 合并后 | 回溯上游合并提交重取三个组件文件+触发链；字符串/`SharedViewModel.shareSavedLyrics` 状态保留未动 |
 | "Introducing SimpMusic Chart" 推广胶囊（排行榜网格底部，外链 chart.simpmusic.org） | 删除（`GridLibraryPlaylist.kt` 的 item 块 + 组件文件 `SimpMusicChart.kt` 物理删除，恢复 fork 合并前状态） | `ui/component/GridLibraryPlaylist.kt`；组件原在 `ui/component/SimpMusicChart.kt` | fork 早期删除；**2026-09-25 上游合并曾带回（当时漏登记本表，收尾清理只删了三个弹窗漏了它），9月25日二轮复检再删** | 回上游历史重取组件文件+item 块 |
