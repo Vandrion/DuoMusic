@@ -9,6 +9,7 @@ import com.maxrave.simpmusic.ui.component.WideCard
 import com.maxrave.simpmusic.ui.component.taste.libraryCardColor
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
+import com.maxrave.simpmusic.ui.navigation.destination.list.FollowedArtistsDestination
 import simpmusic.composeapp.generated.resources.replay_mix
 import simpmusic.composeapp.generated.resources.library_artist_count
 import simpmusic.composeapp.generated.resources.replay_mix_subtitle
@@ -272,7 +273,7 @@ internal fun LibraryNeteaseTab(
                             // 收藏的视频 | 已关注:一行两张小卡(CollectionCard,已关注圆扇)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 CollectionCard(
-                                    title = Res.string.favorite_mvs,
+                                    title = stringResource(Res.string.favorite_mvs),
                                     preview =
                                         subscribedMv?.let {
                                             LibraryCollectionPreview(it.first, it.second)
@@ -289,7 +290,7 @@ internal fun LibraryNeteaseTab(
                                 // 已关注=云端关注列表(subscribedArtists,与原底部"已关注"
                                 // 分区同源),扇形取前 3 位艺人头像;非本地镜像
                                 CollectionCard(
-                                    title = Res.string.followed,
+                                    title = stringResource(Res.string.followed),
                                     preview =
                                         if (artistList.isNotEmpty()) {
                                             LibraryCollectionPreview(
@@ -309,11 +310,8 @@ internal fun LibraryNeteaseTab(
                                     container = libraryCardColor(),
                                     modifier = Modifier.weight(1f),
                                 ) {
-                                    navController.navigate(
-                                        LibraryDynamicPlaylistDestination(
-                                            type = LibraryDynamicPlaylistType.Followed.toStringParams(),
-                                        ),
-                                    )
+                                    // 已关注=云端列表页(subscribedArtists),非本地 Followed 动态页
+                                    navController.navigate(FollowedArtistsDestination(source = "NETEASE"))
                                 }
                             }
                         }

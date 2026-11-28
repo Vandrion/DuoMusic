@@ -77,7 +77,7 @@ fun LibraryTilingBox(
     }
     val followedCard: @Composable (Modifier) -> Unit = { modifier ->
         CollectionCard(
-            title = Res.string.followed,
+            title = stringResource(Res.string.followed),
             preview = overview?.followed,
             countText = overview?.followed?.count?.let { pluralStringResource(Res.plurals.library_artist_count, it, it) },
             round = true,
@@ -87,7 +87,7 @@ fun LibraryTilingBox(
     }
     val mostPlayedCard: @Composable (Modifier) -> Unit = { modifier ->
         CollectionCard(
-            title = Res.string.most_played,
+            title = stringResource(Res.string.most_played),
             preview = overview?.mostPlayed,
             countText = overview?.mostPlayed?.count?.let { pluralStringResource(Res.plurals.liked_songs_count, it, it) },
             round = false,
@@ -180,7 +180,7 @@ internal fun WideCard(
 
 @Composable
 internal fun CollectionCard(
-    title: StringResource,
+    title: String,
     preview: LibraryCollectionPreview?,
     countText: String?,
     round: Boolean,
@@ -211,7 +211,7 @@ internal fun CollectionCard(
             )
             Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
                 Text(
-                    text = stringResource(title),
+                    text = title,
                     style = typo().labelSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,

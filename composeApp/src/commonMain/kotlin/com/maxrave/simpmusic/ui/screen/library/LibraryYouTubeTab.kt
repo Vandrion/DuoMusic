@@ -1,6 +1,20 @@
 package com.maxrave.simpmusic.ui.screen.library
 
 import androidx.compose.foundation.clickable
+import com.maxrave.domain.data.model.library.LibraryCollectionPreview
+import com.maxrave.simpmusic.ui.component.CollectionCard
+import com.maxrave.simpmusic.ui.component.WideCard
+import com.maxrave.simpmusic.ui.component.taste.libraryCardColor
+import com.maxrave.simpmusic.ui.navigation.destination.list.FollowedArtistsDestination
+import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
+import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
+import simpmusic.composeapp.generated.resources.replay_mix
+import simpmusic.composeapp.generated.resources.library_artist_count
+import simpmusic.composeapp.generated.resources.liked_songs_count
+import simpmusic.composeapp.generated.resources.replay_mix_subtitle
+import simpmusic.composeapp.generated.resources.favorite
+import org.jetbrains.compose.resources.pluralStringResource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -54,7 +68,6 @@ import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.HomeItemContentPlaylist
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import com.maxrave.simpmusic.ui.screen.home.NeteaseAlbumRow
-import com.maxrave.simpmusic.ui.screen.home.NeteaseArtistRow
 import com.maxrave.simpmusic.ui.theme.LibraryGridDefaults
 import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
@@ -98,8 +111,11 @@ internal fun LibraryYouTubeTab(
     onDeletePlaylist: (playlistId: String) -> Unit = {},
     onUnsubscribePlaylist: (playlistId: String) -> Unit = {},
     onScrolling: (onTop: Boolean) -> Unit = {},
-    // 上游 2.7.0 收藏预览卡+Replay Mix 卡(跨源通用,读本地库表):tab 顶部 item 渲染
-    topCards: (@Composable () -> Unit)? = null,
+    // 顶区卡片栈数据(follow 网易侧逻辑,2026-11-28):收藏 hero=赞过的音乐(LM 歌单),
+    // Replay Mix 卡,小卡行=稍后再听|已关注(云端订阅)。favoritePreview 仅在 LM 缺席时兜底
+    favoritePreview: LibraryCollectionPreview? = null,
+    replayMixPreview: LibraryCollectionPreview? = null,
+    showReplayMix: Boolean = false,
 ) {
     // 长按目标:待确认删除(自建)/取消收藏(他人歌单)的写操作,均弹窗确认
     var deletePlaylistTarget by remember { mutableStateOf<PlaylistsResult?>(null) }
@@ -111,6 +127,10 @@ internal fun LibraryYouTubeTab(
     val playlistList = (playlists as? LocalResource.Success)?.data.orEmpty()
     val likedList = (likedPlaylists as? LocalResource.Success)?.data.orEmpty()
     val autoList = (autoPlaylists as? LocalResource.Success)?.data.orEmpty()
+    // LM(赞过的音乐)/SE(稍后再听)从置顶行拆出做卡片(2026-11-28 用户定案);其余(WL 等)留置顶行
+    val likedMusicEntry = autoList.firstOrNull { it.browseId.removePrefix("VL") == "LM" }
+    val watchLaterEntry = autoList.firstOrNull { it.browseId.removePrefix("VL") == "SE" }
+    val otherAutoList = autoList.filterNot { it.browseId.removePrefix("VL") in setOf("LM", "SE") }
     val albumList = (albums as? LocalResource.Success)?.data.orEmpty()
     val artistList = (artists as? LocalResource.Success)?.data.orEmpty()
     val anyLoading =
@@ -121,7 +141,7 @@ internal fun LibraryYouTubeTab(
             artists is LocalResource.Loading
     val hasContent =
         playlistList.isNotEmpty() || likedList.isNotEmpty() || autoList.isNotEmpty() ||
-            albumList.isNotEmpty() || artistList.isNotEmpty()
+            albumList.isNotEmpty()
 
     PullToRefreshBox(
         modifier = Modifier.fillMaxSize(),
@@ -177,14 +197,91 @@ internal fun LibraryYouTubeTab(
                     contentPadding = gridContentPadding,
                     state = state,
                 ) {
-                    // 收藏预览卡+Replay Mix 卡(上游 2.7.0;overview 读本地库表,跨源通用)
-                    if (topCards != null) {
-                        item(key = "top_cards", span = { GridItemSpan(maxLineSpan) }) { topCards() }
+                    // 顶区卡片栈(follow 网易侧):收藏 hero=赞过的音乐(LM 歌单数据/歌单页)
+                    // → Replay Mix → 小卡行(稍后再听 | 已关注云端);其余系统歌单(WL 等)留置顶行
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "yt_top_cards") {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            WideCard(
+                                title = likedMusicEntry?.title ?: stringResource(Res.string.favorite),
+                                subtitle =
+                                    likedMusicEntry?.itemCount
+                                        ?: favoritePreview?.count?.let { pluralStringResource(Res.plurals.liked_songs_count, it, it) },
+                                preview =
+                                    likedMusicEntry?.let {
+                                        LibraryCollectionPreview(0, listOfNotNull(it.thumbnails.lastOrNull()?.url))
+                                    } ?: favoritePreview,
+                                container = libraryCardColor(),
+                            ) {
+                                if (likedMusicEntry != null) {
+                                    navController.navigate(
+                                        PlaylistDestination(likedMusicEntry.browseId, isYourYouTubePlaylist = true),
+                                    )
+                                } else {
+                                    navController.navigate(
+                                        LibraryDynamicPlaylistDestination(type = LibraryDynamicPlaylistType.Favorite.toStringParams()),
+                                    )
+                                }
+                            }
+                            if (showReplayMix) {
+                                WideCard(
+                                    title = stringResource(Res.string.replay_mix),
+                                    subtitle = replayMixPreview?.let { stringResource(Res.string.replay_mix_subtitle) },
+                                    preview = replayMixPreview,
+                                    container = libraryCardColor(),
+                                ) {
+                                    navController.navigate(
+                                        LibraryDynamicPlaylistDestination(type = LibraryDynamicPlaylistType.ReplayMix.toStringParams()),
+                                    )
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                // 稍后再听小卡(SE 歌单;标题/计数用服务端下发文案,无本地资源)
+                                if (watchLaterEntry != null) {
+                                    CollectionCard(
+                                        title = watchLaterEntry.title,
+                                        preview =
+                                            LibraryCollectionPreview(0, listOfNotNull(watchLaterEntry.thumbnails.lastOrNull()?.url)),
+                                        countText = watchLaterEntry.itemCount,
+                                        round = false,
+                                        container = libraryCardColor(),
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        navController.navigate(
+                                            PlaylistDestination(watchLaterEntry.browseId, isYourYouTubePlaylist = true),
+                                        )
+                                    }
+                                }
+                                // 已关注小卡(云端订阅列表页)
+                                CollectionCard(
+                                    title = stringResource(Res.string.followed),
+                                    preview =
+                                        if (artistList.isNotEmpty()) {
+                                            LibraryCollectionPreview(
+                                                artistList.size,
+                                                artistList.mapNotNull { it.thumbnails.lastOrNull()?.url },
+                                            )
+                                        } else {
+                                            null
+                                        },
+                                    countText =
+                                        if (artistList.isNotEmpty()) {
+                                            pluralStringResource(Res.plurals.library_artist_count, artistList.size, artistList.size)
+                                        } else {
+                                            null
+                                        },
+                                    round = true,
+                                    container = libraryCardColor(),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    navController.navigate(FollowedArtistsDestination(source = "YOUTUBE"))
+                                }
+                            }
+                        }
                     }
 
-                    // 系统歌单置顶满行(红心歌单 Liked Music 等),不与自建混排
-                    if (autoList.isNotEmpty()) {
-                        items(autoList, span = { GridItemSpan(maxLineSpan) }, key = { "yt_auto_${it.browseId}" }) { playlist ->
+                    // 其余系统歌单(WL 等)置顶满行
+                    if (otherAutoList.isNotEmpty()) {
+                        items(otherAutoList, span = { GridItemSpan(maxLineSpan) }, key = { "yt_auto_${it.browseId}" }) { playlist ->
                             PinnedPlaylistRow(
                                 playlist = playlist,
                                 onClick = {
@@ -237,19 +334,6 @@ internal fun LibraryYouTubeTab(
                             NeteaseAlbumRow(
                                 title = stringResource(Res.string.starred_albums),
                                 albums = albumList,
-                                navController = navController,
-                                horizontalPadding = 0.dp,
-                            )
-                        }
-                    }
-
-                    // 关注的歌手沉底:歌单 → 收藏的专辑 → 关注的歌手(与网易云 tab 同序)
-                    if (artistList.isNotEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "yt_artists_row") {
-                            NeteaseArtistRow(
-                                title = stringResource(Res.string.followed),
-                                artists = artistList,
-                                showRank = false,
                                 navController = navController,
                                 horizontalPadding = 0.dp,
                             )

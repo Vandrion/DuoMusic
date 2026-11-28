@@ -28,7 +28,9 @@ import com.maxrave.simpmusic.ui.screen.other.MoreSongsScreen
 import com.maxrave.simpmusic.ui.navigation.destination.list.MvListDestination
 import com.maxrave.simpmusic.ui.screen.other.MvListScreen
 import com.maxrave.simpmusic.ui.screen.other.SimilarSongsScreen
+import com.maxrave.simpmusic.ui.screen.other.FollowedArtistsScreen
 import com.maxrave.simpmusic.ui.navigation.destination.list.SimilarSongsDestination
+import com.maxrave.simpmusic.ui.navigation.destination.list.FollowedArtistsDestination
 import com.maxrave.simpmusic.ui.screen.other.PlaylistScreen
 import com.maxrave.simpmusic.ui.screen.other.PodcastScreen
 import com.maxrave.simpmusic.ui.theme.ForceDarkContent
@@ -99,6 +101,15 @@ fun NavGraphBuilder.listScreenGraph(
             songTitle = data.songTitle,
         )
     }
+    composable<FollowedArtistsDestination> { entry ->
+        val data = entry.toRoute<FollowedArtistsDestination>()
+        FollowedArtistsScreen(
+            innerPadding = innerPadding,
+            navController = navController,
+            source = data.source,
+        )
+    }
+
     composable<NeteaseRadioDetailDestination> { entry ->
         val data = entry.toRoute<NeteaseRadioDetailDestination>()
         NeteaseRadioDetailScreen(

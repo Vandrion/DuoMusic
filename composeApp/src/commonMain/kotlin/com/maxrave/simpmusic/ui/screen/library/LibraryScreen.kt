@@ -517,15 +517,10 @@ fun LibraryScreen(
                     onDeletePlaylist = { viewModel.deleteYouTubePlaylist(it) },
                     onUnsubscribePlaylist = { viewModel.unsubscribeYouTubePlaylist(it) },
                     onScrolling = tabScrolling,
-                    topCards = {
-                        // 上游 2.7.0 收藏预览卡+Replay Mix 卡;Cached 卡仅 Android 有盘上缓存
-                        LibraryTilingBox(
-                            navController = navController,
-                            overview = libraryOverview,
-                            replayMix = replayMixPreview,
-                            showReplayMix = localTrackingEnabled,
-                        )
-                    },
+                    // 顶区卡片栈数据(follow 网易侧):收藏 hero=赞过的音乐,favoritePreview 兜底
+                    favoritePreview = libraryOverview?.favorite,
+                    replayMixPreview = replayMixPreview,
+                    showReplayMix = localTrackingEnabled,
                 )
             }
 
