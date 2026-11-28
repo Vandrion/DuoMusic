@@ -2,6 +2,12 @@ package com.maxrave.simpmusic
 
 import com.maxrave.logger.Logger
 
+internal enum class ProtocolRegistrationDecision {
+    REGISTER,
+    SKIP_MSIX_AND_CLEANUP,
+    SKIP_DEV_OR_JAVA,
+}
+
 /**
  * Registers the app's custom URI protocol handlers in Windows Registry under HKEY_CURRENT_USER
  * (no admin rights required).
@@ -41,9 +47,78 @@ object WindowsProtocolRegistrar {
             return
         }
 
-        register(SCHEME, "URL:DuoMusic Protocol", exePath)
-        register(LEGACY_SCHEME, "URL:DuoMusic Protocol (legacy)", exePath)
-        register(LASTFM_SCHEME, "URL:DuoMusic Last.fm Callback", exePath)
+        // 上游 2.7.0(#2894/#2919):MSIX 包内注册被 HKCU 遮蔽且引发深链竞态——WindowsApps
+        // 目录下跳过注册并清残留 HKCU 键;dev/java 进程同样跳过。fork 的三 scheme 全走此门
+        when (decideRegistration(exePath)) {
+            ProtocolRegistrationDecision.SKIP_MSIX_AND_CLEANUP -> {
+                Logger.d(
+                    TAG,
+                    "Running inside MSIX WindowsApps; AppxManifest handles $SCHEME:// and $LEGACY_SCHEME:// and $LASTFM_SCHEME://, cleaning up stale HKCU entries",
+                )
+                cleanupStaleHkcuIfNeeded(SCHEME)
+                cleanupStaleHkcuIfNeeded(LEGACY_SCHEME)
+                cleanupStaleHkcuIfNeeded(LASTFM_SCHEME)
+                return
+            }
+
+            ProtocolRegistrationDecision.SKIP_DEV_OR_JAVA -> {
+                Logger.d(TAG, "Skipping protocol registration for dev/java executable: $exePath")
+                cleanupStaleHkcuIfNeeded(SCHEME)
+                cleanupStaleHkcuIfNeeded(LEGACY_SCHEME)
+                cleanupStaleHkcuIfNeeded(LASTFM_SCHEME)
+                return
+            }
+
+            ProtocolRegistrationDecision.REGISTER -> {
+                register(SCHEME, "URL:DuoMusic Protocol", exePath)
+                register(LEGACY_SCHEME, "URL:DuoMusic Protocol (legacy)", exePath)
+                register(LASTFM_SCHEME, "URL:DuoMusic Last.fm Callback", exePath)
+            }
+        }
+    }
+
+    internal fun decideRegistration(
+        exePath: String,
+        isDevBuild: Boolean = System.getProperty("simpmusic.dev") == "true",
+    ): ProtocolRegistrationDecision {
+        val normalized = exePath.trim().trim('"').replace('\\', '/').lowercase()
+        if (normalized.contains("/windowsapps/")) {
+            return ProtocolRegistrationDecision.SKIP_MSIX_AND_CLEANUP
+        }
+        val exeName = normalized.substringAfterLast('/')
+        if (isDevBuild || exeName == "java.exe" || exeName == "javaw.exe") {
+            return ProtocolRegistrationDecision.SKIP_DEV_OR_JAVA
+        }
+        return ProtocolRegistrationDecision.REGISTER
+    }
+
+    internal fun shouldDeleteStaleHkcuCommand(commandValue: String?): Boolean {
+        if (commandValue.isNullOrBlank()) return false
+        val normalized = commandValue.replace('\\', '/').lowercase()
+        return normalized.contains("/windowsapps/") ||
+            normalized.contains("/java.exe") ||
+            normalized.contains("/javaw.exe")
+    }
+
+    private fun cleanupStaleHkcuIfNeeded(scheme: String) {
+        try {
+            val existing = regQuery("${regKeyOf(scheme)}\\shell\\open\\command", null)
+            if (shouldDeleteStaleHkcuCommand(existing)) {
+                val regKey = regKeyOf(scheme)
+                val process = ProcessBuilder("reg", "delete", regKey, "/f")
+                    .redirectErrorStream(true)
+                    .start()
+                val output = process.inputStream.bufferedReader().readText()
+                val exitCode = process.waitFor()
+                if (exitCode == 0) {
+                    Logger.d(TAG, "Removed stale HKCU protocol key $regKey")
+                } else {
+                    Logger.e(TAG, "Failed to remove stale HKCU protocol key $regKey (exit=$exitCode): $output")
+                }
+            }
+        } catch (e: Exception) {
+            Logger.e(TAG, "Failed to check/cleanup stale HKCU protocol key for $scheme://: ${e.message}")
+        }
     }
 
     private fun register(
@@ -110,10 +185,11 @@ object WindowsProtocolRegistrar {
         }
 
         if (appDir != null) {
-            // Current name first; a pre-rebrand install still gets registered via its old exe.
-            val exe = listOf("DuoMusic.exe", "SimpMusic.exe").firstNotNullOfOrNull { name ->
-                java.io.File(appDir, name).takeIf { it.exists() }
-            }
+            // Current name first; pre-rebrand installs still register via their old exe.
+            val exe =
+                listOf("DuoMusic.exe", "SimpMusic.exe", "simpmusic.exe")
+                    .map { java.io.File(appDir, it) }
+                    .firstOrNull { it.exists() }
             if (exe != null) {
                 return exe.absolutePath
             }

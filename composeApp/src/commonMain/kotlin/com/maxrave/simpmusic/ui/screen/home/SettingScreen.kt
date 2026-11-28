@@ -7,8 +7,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.MarqueeAnimationMode
-import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -39,6 +40,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,6 +63,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -120,6 +123,9 @@ import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.HapticFeedback
 import com.maxrave.simpmusic.expect.HapticFeedbackLevel
 import com.maxrave.simpmusic.expect.hapticTapFeedback
+import com.maxrave.simpmusic.expect.AppIconStyle
+import com.maxrave.simpmusic.expect.currentAppIcon
+import com.maxrave.simpmusic.expect.setAppIcon
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.LibrarySyncDialog
 import com.maxrave.simpmusic.expect.ui.directoryPickerResult
@@ -139,6 +145,7 @@ import com.maxrave.simpmusic.extension.displayString
 import com.maxrave.simpmusic.extension.isLanguageCode
 import com.maxrave.simpmusic.extension.isTwoLetterCode
 import com.maxrave.simpmusic.extension.isValidProxyHost
+import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.ActionButton
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
@@ -146,10 +153,16 @@ import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.LoadingDialog
 import com.maxrave.simpmusic.ui.component.LanguageDropdownField
 import com.maxrave.simpmusic.ui.component.ModelIdDropdownField
+import com.maxrave.simpmusic.ui.component.LocalSettingSearch
 import com.maxrave.simpmusic.ui.component.RippleIconButton
+import com.maxrave.simpmusic.ui.component.SearchTextField
 import com.maxrave.simpmusic.ui.component.SettingGroup
+import com.maxrave.simpmusic.ui.component.SettingGroupShape
+import com.maxrave.simpmusic.ui.component.settingGroupBackground
 import com.maxrave.simpmusic.ui.component.SettingItem
 import com.maxrave.simpmusic.ui.component.languageDisplayName
+import com.maxrave.simpmusic.ui.component.searchKey
+import com.maxrave.simpmusic.ui.component.settingShown
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.Error
@@ -196,12 +209,25 @@ import kotlinx.datetime.format
 import kotlinx.datetime.format.FormatStringsInDatetimeFormats
 import kotlinx.datetime.format.byUnicodePattern
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.simpmusic.aiservice.AIHost
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.netease_lyrics
+import simpmusic.composeapp.generated.resources.app_icon_close_warning
+import simpmusic.composeapp.generated.resources.app_icon_liquid_glass
+import simpmusic.composeapp.generated.resources.app_icon_minimalism_dark
+import simpmusic.composeapp.generated.resources.app_icon_minimalism_light
+import simpmusic.composeapp.generated.resources.app_icon_old_school
+import simpmusic.composeapp.generated.resources.app_icon_option_liquid_glass
+import simpmusic.composeapp.generated.resources.app_icon_option_minimalism_dark
+import simpmusic.composeapp.generated.resources.app_icon_option_minimalism_light
+import simpmusic.composeapp.generated.resources.app_icon_option_old_school
+import simpmusic.composeapp.generated.resources.app_icon_option_pixel
+import simpmusic.composeapp.generated.resources.app_icon_pixel
+import simpmusic.composeapp.generated.resources.app_icon_title
 import simpmusic.composeapp.generated.resources.base_url
 import simpmusic.composeapp.generated.resources.configured
 import simpmusic.composeapp.generated.resources.custom_base_url
@@ -219,6 +245,15 @@ import simpmusic.composeapp.generated.resources.ai
 import simpmusic.composeapp.generated.resources.ai_api_key
 import simpmusic.composeapp.generated.resources.ai_api_key_message
 import simpmusic.composeapp.generated.resources.back
+import simpmusic.composeapp.generated.resources.back_to_list
+import simpmusic.composeapp.generated.resources.other_ai_model
+import simpmusic.composeapp.generated.resources.search_ai_models
+import simpmusic.composeapp.generated.resources.search_settings
+import simpmusic.composeapp.generated.resources.ai_model_list_unavailable
+import simpmusic.composeapp.generated.resources.ai_model_id
+import com.maxrave.simpmusic.ui.icon.Search
+import androidx.compose.ui.text.style.TextOverflow
+import simpmusic.composeapp.generated.resources.ai_model_id_required
 import simpmusic.composeapp.generated.resources.ai_provider
 import simpmusic.composeapp.generated.resources.anonymous
 import simpmusic.composeapp.generated.resources.app_log_settings_title
@@ -312,6 +347,8 @@ import simpmusic.composeapp.generated.resources.enable_animated_artwork
 import simpmusic.composeapp.generated.resources.enable_canvas
 import simpmusic.composeapp.generated.resources.enable_liquid_glass_effect
 import simpmusic.composeapp.generated.resources.enable_liquid_glass_effect_description
+import simpmusic.composeapp.generated.resources.scroll_long_text
+import simpmusic.composeapp.generated.resources.scroll_long_text_description
 import simpmusic.composeapp.generated.resources.enable_rich_presence
 import simpmusic.composeapp.generated.resources.enable_scrobbling
 import simpmusic.composeapp.generated.resources.enable_sponsor_block
@@ -411,6 +448,11 @@ import simpmusic.composeapp.generated.resources.login_sync_desktop_title
 import simpmusic.composeapp.generated.resources.login_sync_section
 import simpmusic.composeapp.generated.resources.lrclib
 import simpmusic.composeapp.generated.resources.lyrics
+import simpmusic.composeapp.generated.resources.animated_lyrics_background
+import simpmusic.composeapp.generated.resources.animated_lyrics_background_description
+import simpmusic.composeapp.generated.resources.lyrics_background_pulse
+import simpmusic.composeapp.generated.resources.lyrics_background_pulse_description
+import simpmusic.composeapp.generated.resources.lyrics_background_pulse_needs_animated
 import simpmusic.composeapp.generated.resources.lyrics_style
 import simpmusic.composeapp.generated.resources.lyrics_offset
 import simpmusic.composeapp.generated.resources.lyrics_offset_invalid
@@ -508,6 +550,7 @@ import simpmusic.composeapp.generated.resources.theme_color_custom
 import simpmusic.composeapp.generated.resources.theme_color_default
 import simpmusic.composeapp.generated.resources.theme_color_wallpaper
 import simpmusic.composeapp.generated.resources.theme_mode_dark
+import simpmusic.composeapp.generated.resources.theme_mode_amoled
 import simpmusic.composeapp.generated.resources.theme_mode_light
 import simpmusic.composeapp.generated.resources.theme_mode_system
 import simpmusic.composeapp.generated.resources.third_party_libraries
@@ -700,6 +743,15 @@ fun SettingScreen(
     val proxyPassword by viewModel.proxyPassword.collectAsStateWithLifecycle()
     val autoCheckUpdate by viewModel.autoCheckUpdate.collectAsStateWithLifecycle()
     val aiProvider by viewModel.aiProvider.collectAsStateWithLifecycle()
+    // Stored provider → its name, in the order the picker lists them: OpenAI and Gemini, the presets,
+    // then the compatible endpoint the user configures.
+    val aiProviderNames =
+        buildMap {
+            put(DataStoreManager.AI_PROVIDER_OPENAI, stringResource(Res.string.openai))
+            put(DataStoreManager.AI_PROVIDER_GEMINI, stringResource(Res.string.gemini))
+            putAll(DataStoreManager.AI_PROVIDER_PRESETS)
+            put(DataStoreManager.AI_PROVIDER_CUSTOM_OPENAI, stringResource(Res.string.openai_api_compatible))
+        }
     val isHasApiKey by viewModel.isHasApiKey.collectAsStateWithLifecycle()
     val aiApiKey by viewModel.aiApiKey.collectAsStateWithLifecycle()
     val useAITranslation by viewModel.useAITranslation.collectAsStateWithLifecycle()
@@ -720,6 +772,9 @@ fun SettingScreen(
     val autoBackupLastTime by viewModel.autoBackupLastTime.collectAsStateWithLifecycle()
     val enableLiquidGlass by viewModel.enableLiquidGlass.collectAsStateWithLifecycle()
     val themeMode by sharedViewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_SYSTEM)
+    val scrollLongText by viewModel.titleMarquee.collectAsStateWithLifecycle()
+    val animatedLyricsBackground by viewModel.animatedLyricsBackground.collectAsStateWithLifecycle()
+    val lyricsBackgroundPulse by viewModel.lyricsBackgroundPulse.collectAsStateWithLifecycle()
     val themeColorSource by sharedViewModel.getThemeColorSource().collectAsStateWithLifecycle(DataStoreManager.THEME_COLOR_DEFAULT)
     val customThemeColorHex by sharedViewModel.getCustomThemeColor().collectAsStateWithLifecycle(DataStoreManager.DEFAULT_THEME_COLOR_HEX)
     val nowPlayingStyle by sharedViewModel.getNowPlayingStyle().collectAsStateWithLifecycle(DataStoreManager.NOW_PLAYING_STYLE_SPOTIFY)
@@ -768,6 +823,7 @@ fun SettingScreen(
             }
         }
     }
+    var showAiModelPicker by rememberSaveable { mutableStateOf(false) }
     var showYouTubeAccountDialog by rememberSaveable {
         mutableStateOf(false)
     }
@@ -791,6 +847,10 @@ fun SettingScreen(
     }
 
     val settingListState = rememberLazyListState()
+    // What is typed in the search field at the top of the list. Every row and group filters itself
+    // against it through LocalSettingSearch, so nothing below has to know the search exists.
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val searchText = remember(searchQuery) { searchKey(searchQuery.trim()) }
     // The toolbar is part of the list and scrolls away with it; a pinned, frosted copy takes over
     // once the Devices group has gone under it — Playlist's and Artist's way. The group's height
     // (top padding, header, card) is the scroll that carries it fully under the bar.
@@ -821,6 +881,9 @@ fun SettingScreen(
                     }
             },
     )
+    // 上游 2.7.0 设置内搜索:字段在 item 0(与 fork SettingTopBar 同列),所有 SettingItem/
+    // SettingGroup 经 LocalSettingSearch 自过滤——fork 的网易分区/AI/下载等全部自动生效
+    CompositionLocalProvider(LocalSettingSearch provides searchText) {
     LazyColumn(
         state = settingListState,
         contentPadding = innerPadding.copy(bottom = 0.dp),
@@ -3240,6 +3303,8 @@ fun SettingScreen(
             EndOfPage()
         }
     }
+    } // CompositionLocalProvider(LocalSettingSearch)
+
     VerticalScrollBar(
         scrollState = settingListState,
         modifier = Modifier.padding(top = innerPadding.calculateTopPadding(), bottom = DesktopMiniPlayerClearance),
@@ -4112,6 +4177,7 @@ fun SettingScreen(
             )
         }
     }
+
 
     // The pinned copy of the toolbar, frosted: the frost waits for the Devices group to go under it,
     // because an always-on frost dimmed the glow behind the bar into a black band, which is exactly

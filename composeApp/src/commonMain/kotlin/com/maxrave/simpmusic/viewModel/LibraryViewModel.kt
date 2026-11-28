@@ -12,6 +12,7 @@ import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.source.MusicSource
 import com.maxrave.domain.data.model.searchResult.albums.AlbumsResult
 import com.maxrave.domain.data.model.searchResult.artists.ArtistsResult
+import com.maxrave.domain.data.model.library.LibraryCollectionPreview
 import com.maxrave.domain.data.model.library.LibraryOverview
 import com.maxrave.domain.data.model.searchResult.playlists.PlaylistsResult
 import com.maxrave.domain.data.model.searchResult.songs.Thumbnail
@@ -27,6 +28,7 @@ import com.maxrave.domain.repository.AccountRepository
 import com.maxrave.domain.repository.AnalyticsRepository
 import com.maxrave.domain.repository.ArtistRepository
 import com.maxrave.domain.repository.CommonRepository
+import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.repository.PodcastRepository
@@ -89,6 +91,8 @@ class LibraryViewModel(
     private val neteaseRepository: NeteaseRepositoryImpl,
     private val artistRepository: ArtistRepository,
     private val accountRepository: AccountRepository,
+    // 上游 2.7.0 Cached 卡预览取数(播放器缓存盘点)
+    private val cacheRepository: CacheRepository,
 ) : BaseViewModel() {
     private val downloadUtils: DownloadHandler by inject<DownloadHandler>()
     private val mutationBus: LibraryMutationBus by inject()
@@ -186,6 +190,19 @@ class LibraryViewModel(
     /** Counts and newest artwork for the four Your library cards; null until the first read lands. */
     private val _libraryOverview: MutableStateFlow<LibraryOverview?> = MutableStateFlow(null)
     val libraryOverview: StateFlow<LibraryOverview?> get() = _libraryOverview.asStateFlow()
+
+
+    /**
+     * The Cached card's count and newest artwork. Kept apart from [libraryOverview] because the
+     * player cache is no table to observe: the screen asks again each time it is shown.
+     */
+    private val _cachedPreview: MutableStateFlow<LibraryCollectionPreview?> = MutableStateFlow(null)
+    val cachedPreview: StateFlow<LibraryCollectionPreview?> get() = _cachedPreview.asStateFlow()
+
+    /** The Replay Mix card's count and top artwork, read each time the screen is shown: it changes daily. */
+    private val _replayMixPreview: MutableStateFlow<LibraryCollectionPreview?> = MutableStateFlow(null)
+    val replayMixPreview: StateFlow<LibraryCollectionPreview?> get() = _replayMixPreview.asStateFlow()
+
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val youtubeLoggedIn = dataStoreManager.loggedIn.mapLatest { it == DataStoreManager.TRUE }
@@ -381,6 +398,21 @@ class LibraryViewModel(
             LibraryChipType.FAVORITE_PLAYLIST,
             LibraryChipType.FAVORITE_PODCAST,
         )
+
+    fun refreshCachedPreview() {
+        viewModelScope.launch {
+            val songs = loadCachedSongs(cacheRepository, songRepository)
+            // The same three the other cards fan out.
+            _cachedPreview.value = LibraryCollectionPreview(songs.size, songs.mapNotNull { it.thumbnails }.take(3))
+        }
+    }
+
+    fun refreshReplayMixPreview() {
+        viewModelScope.launch {
+            val songs = loadReplayMixSongs(analyticsRepository, songRepository)
+            _replayMixPreview.value = LibraryCollectionPreview(songs.size, songs.mapNotNull { it.thumbnails }.take(3))
+        }
+    }
 
     fun setCurrentScreen(chipType: LibraryChipType) {
         screenChosen = true
@@ -943,8 +975,9 @@ class LibraryViewModel(
     fun getYouTubeMixedForYou() {
         _youTubeMixForYou.value = LocalResource.Loading()
         viewModelScope.launch {
-            playlistRepository.getMixedForYou().collect { data ->
-                _youTubeMixForYou.value = LocalResource.Success(data ?: emptyList())
+            playlistRepository.getMixedForYou().collect { res ->
+                if (res is Resource.Error) makeToast(res.message)
+                _youTubeMixForYou.value = LocalResource.Success(res.data ?: emptyList())
             }
         }
     }

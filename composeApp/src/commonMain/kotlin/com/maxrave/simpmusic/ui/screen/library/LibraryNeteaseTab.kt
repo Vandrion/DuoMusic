@@ -120,6 +120,8 @@ internal fun LibraryNeteaseTab(
     /** 云盘入口封面(第一首歌);null=空云盘/未拉到(云朵兜底) */
     cloudDiskEntry: Pair<String?, Int>? = null,
     onScrolling: (onTop: Boolean) -> Unit = {},
+    // 上游 2.7.0 收藏预览卡+Replay Mix 卡(网易同步:overview/replayMix 读本地库表,跨源通用)
+    topCards: (@Composable () -> Unit)? = null,
 ) {
     // 长按目标:待确认取消收藏/删除的歌单/专辑(均为写操作,弹窗确认;删除不可逆,文案更强)
     var unsubscribePlaylistTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
@@ -213,6 +215,11 @@ internal fun LibraryNeteaseTab(
                     contentPadding = gridContentPadding,
                     state = state,
                 ) {
+                    // 收藏预览卡+Replay Mix 卡(网易同步:overview/replayMix 读本地库表,跨源通用)
+                    if (topCards != null) {
+                        item(key = "top_cards", span = { GridItemSpan(maxLineSpan) }) { topCards() }
+                    }
+
                     // 云盘入口(2026-10-09 二轮:红心行上方,云朵封面),点击进云盘伪歌单页
                     item(span = { GridItemSpan(maxLineSpan) }, key = "netease_cloud_disk_row") {
                         CloudDiskRow(

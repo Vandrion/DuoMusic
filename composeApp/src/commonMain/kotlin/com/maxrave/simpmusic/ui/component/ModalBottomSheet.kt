@@ -247,6 +247,8 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.delete_lyrics
+import simpmusic.composeapp.generated.resources.delete_lyrics_confirm
 import simpmusic.composeapp.generated.resources.download_disabled_live
 import simpmusic.composeapp.generated.resources.search
 import simpmusic.composeapp.generated.resources.netease_action_failed
@@ -1848,6 +1850,7 @@ fun NowPlayingBottomSheet(
     /** Set when opened from a queue row: adds that row's move and delete actions at the top. */
     queuePosition: QueuePosition? = null,
     dataStoreManager: DataStoreManager = koinInject<DataStoreManager>(),
+    onDeleteLyrics: (() -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // 播客队列(节目是"剧集"):艺人/专辑/电台/相似等歌曲向条目整组隐藏。
@@ -1884,6 +1887,8 @@ fun NowPlayingBottomSheet(
     var mainLyricsProvider by remember { mutableStateOf(false) }
     var sleepTimer by remember { mutableStateOf(false) }
     var sleepTimerWarning by remember { mutableStateOf(false) }
+    // The delete the row was tapped for, kept while its confirm is open: it names the lyrics shown then.
+    var pendingDeleteLyrics by remember { mutableStateOf<(() -> Unit)?>(null) }
     var isBottomSheetVisible by rememberSaveable { mutableStateOf(false) }
     var changePlaybackSpeedPitch by remember { mutableStateOf(false) }
     var showCancelDownloadDialog by remember { mutableStateOf(false) }
@@ -4521,9 +4526,12 @@ fun PlaylistBottomSheet(
     playlistId: String,
     playlistName: String,
     isAlbum: Boolean = false,
-    isYourYouTubePlaylist: Boolean,
+    isYourYouTubePlaylist: Boolean = false,
     /** 分享行开关:云盘伪歌单没有可分享的落地页,隐藏(其余场景恒 true) */
     showShare: Boolean = true,
+    /** 上游 2.7.0 卡片菜单"另存为本地歌单"的载荷:fork 本地歌单已下线,参数保留兼容
+     *  上游调用点,函数体不消费(不复活保存行为) */
+    saveAs: PlaylistEntity? = null,
     onEditTitle: (newTitle: String) -> Unit = {},
     onAddToQueue: (() -> Unit)? = null,
     // 网易收藏歌单/专辑详情页"更多"菜单露出:取消收藏(云端 subscribe t=0)。调用方负责二次确认。

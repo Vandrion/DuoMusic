@@ -10,7 +10,21 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.SheetState
+import com.maxrave.simpmusic.ui.theme.SheetTheme
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,13 +32,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -35,15 +46,17 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.util.fastFirstOrNull
 import androidx.compose.ui.util.lerp
+import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
 import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
@@ -254,7 +267,9 @@ fun rememberGlassInteraction(): GlassInteraction {
  */
 fun Modifier.drawInteractiveGlass(
     isDark: Boolean,
-    backdrop: PlatformBackdrop,
+    // Any Kyant backdrop, not only a recorded layer: the action sheets pass one that draws the
+    // screen's dimming over the recorded layer (SheetSurface).
+    backdrop: Backdrop,
     layer: GraphicsLayer?,
     luminance: () -> Float,
     shape: Shape,
@@ -264,11 +279,18 @@ fun Modifier.drawInteractiveGlass(
     blurScale: Float = 1f,
     minScrim: Float = 0.12f,
     maxScrim: Float = 0.5f,
+    // A large surface (an action sheet) needs a fixed, shallow lens: the size-based default below is
+    // tuned for controls and would bend a whole sheet. Null keeps the default.
+    lensHeight: Dp? = null,
+    lensAmount: Dp? = null,
+    // iOS 27's darkened edge around glass; null draws none, as before.
+    innerShadow: InnerShadow? = null,
 ): Modifier =
     this
         .drawBackdrop(
             backdrop = backdrop,
             shape = { shape },
+            innerShadow = innerShadow?.let { edge -> { edge } },
             // Kyant's own default is Highlight.Default, whose HighlightStyle.Default is a
             // DIRECTIONAL rim (angle 45°, falloff 1f) — it lights one side rather than the
             // whole outline. That reads well on an elongated pill, whose long edge catches
@@ -299,7 +321,11 @@ fun Modifier.drawInteractiveGlass(
                 // top and bottom refraction never meet at the medial axis — that meeting point on
                 // a wide pill is what produced the dark horizontal seam. depthEffect is off to
                 // match the crisp Kyant demo look and avoid the radial discontinuity at the centre.
-                lens(size.minDimension / 4f + 2f.dp.toPx() * press, size.minDimension / 2f, false)
+                lens(
+                    lensHeight?.toPx() ?: (size.minDimension / 4f + 2f.dp.toPx() * press),
+                    lensAmount?.toPx() ?: (size.minDimension / 2f),
+                    false,
+                )
             },
             onDrawBackdrop = { drawBackdrop ->
                 drawBackdrop()
@@ -417,4 +443,28 @@ private suspend inline fun AwaitPointerEventScope.awaitDragOrUp(pointerId: Point
             }
         }
     }
+}
+
+
+/**
+ * fork 2.7.0 合并适配:上游液态玻璃 SheetSurface 的非玻璃路径。玻璃路径(依赖
+ * LocalAppBackdrop 录制层)本轮未引入,恒走 Card 实体渲染;内容仍在 [SheetTheme] 内,
+ * 深色页面上的弹层跟随应用主题。玻璃化后续单独适配时替换本实现即可,调用点不动。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SheetSurface(
+    sheetState: SheetState? = null,
+    modifier: Modifier = Modifier.fillMaxWidth().wrapContentHeight(),
+    containerColor: Color = Color.Unspecified,
+    flatShape: Shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) = SheetTheme {
+    val color = containerColor.takeOrElse { rememberSurfaceDarkColors().container }
+    Card(
+        modifier = modifier,
+        shape = flatShape,
+        colors = CardDefaults.cardColors().copy(containerColor = color),
+        content = content,
+    )
 }

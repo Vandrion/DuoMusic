@@ -53,10 +53,12 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
@@ -76,7 +78,9 @@ import com.maxrave.simpmusic.expect.Orientation
 import com.maxrave.simpmusic.expect.currentOrientation
 import com.maxrave.simpmusic.expect.hapticTapFeedback
 import com.maxrave.simpmusic.expect.openUrl
+import com.maxrave.simpmusic.expect.ui.LocalAppWindowHeight
 import com.maxrave.simpmusic.expect.ui.layerBackdrop
+import com.maxrave.simpmusic.expect.ui.LocalAppBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.extension.copy
 import com.maxrave.simpmusic.ui.component.AppBottomNavigationBar
@@ -186,6 +190,10 @@ fun App(
     showDesktopNotificationPermissionDialog: Boolean = false,
     onDismissDesktopNotificationPermissionDialog: (doNotShowAgain: Boolean) -> Unit = {},
     onOpenDesktopNotificationSettings: (doNotShowAgain: Boolean) -> Unit = {},
+    // The gap above the Desktop panels. macOS passes 0 while its system title bar shows: the bar
+    // already leaves room above the panels, and 8dp more under it put twice the space below the
+    // title as above it.
+    desktopPanelTop: Dp = 8.dp,
 ) {
     // FM 高强度滑切压测的 OOM(2026-10-04,192MB 堆灌满)的位图侧配合修:coil 默认内存缓存
     // =可用内存 25%(~48MB),播放页 1080 封面 hardware bitmap 不占 Java 堆但占 native,滑过
@@ -217,6 +225,7 @@ fun App(
     // 桌面侧栏底部账户钮的头像(当前音源登录账号,库页/混合页同款口径)
     val sourceAccountThumbnail by viewModel.sourceAccountThumbnail.collectAsStateWithLifecycle()
     val isLiquidGlassEnabled by viewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
+    val titleMarquee by viewModel.getTitleMarquee().collectAsStateWithLifecycle(true)
     // Analytics only makes sense with local tracking on, so its tab follows that setting.
     val isLocalTrackingEnabled by viewModel.getLocalTrackingEnabled().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val showAnalyticsTab = isLocalTrackingEnabled == TRUE
@@ -589,6 +598,7 @@ fun App(
         customThemeColor = parseThemeColorHex(customThemeColorHex),
         // The setting governs Desktop too, the same as Android: off, every glass surface draws flat.
         liquidGlassEnabled = isLiquidGlassEnabled == TRUE,
+        titleMarquee = titleMarquee,
     ) {
         if (!isOfficialBuild) {
             UnofficialBuildScreen()
@@ -881,6 +891,10 @@ fun App(
                                 CompositionLocalProvider(
                                     LocalAppContentPadding provides innerPadding,
                                     LocalAppBottomOverlayPadding provides bottomOverlayPadding,
+                                    // 上游 2.7.0 液态玻璃 action sheets 的取色通道。DialogOpen/NowPlayingOpen/
+                                    // UserStarted 三 local 属 promo 体系(fork 删 PromoBanner),不引入
+                                    LocalAppBackdrop provides backdrop,
+                                    LocalAppWindowHeight provides LocalWindowInfo.current.containerSize.height,
                                 ) {
                                     Box(
                                         Modifier
@@ -962,7 +976,7 @@ fun App(
                                                 // read as a pair of floating cards, not one panel
                                                 // with a seam down the middle.
                                                 if (isDesktopShell) {
-                                                    Modifier.padding(top = 8.dp, end = 8.dp, bottom = 8.dp)
+                                                    Modifier.padding(top = desktopPanelTop, end = 8.dp, bottom = 8.dp)
                                                 } else {
                                                     Modifier
                                                 },
@@ -976,18 +990,26 @@ fun App(
                                                 },
                                             ),
                                     ) {
-                                        // Side panel only: the status bar is shared with the page
-                                        // behind, so this dark subtree must not claim it.
-                                        ForceDarkContent(affectSystemBars = false) {
-                                            NowPlayingScreenContent(
-                                                navController = navController,
-                                                sharedViewModel = viewModel,
-                                                isExpanded = true,
-                                                dismissIcon = SimpIcons.ArrowForwardIos,
+                                        // The Desktop panel sits inside the Row the backdrop records, so the
+                                        // sheets it opens (song menu, comments, output) can be glass too.
+                                        // Elsewhere the panel is not in the recording and they stay flat.
+                                        val nowPlayingPanel: @Composable () -> Unit = {
+                                            CompositionLocalProvider(
+                                                LocalAppBackdrop provides if (isDesktopShell) backdrop else null,
+                                                LocalAppWindowHeight provides LocalWindowInfo.current.containerSize.height,
                                             ) {
-                                                isShowNowPlaylistScreen = false
+                                                NowPlayingScreenContent(
+                                                    navController = navController,
+                                                    sharedViewModel = viewModel,
+                                                    isExpanded = true,
+                                                    dismissIcon = SimpIcons.ArrowForwardIos,
+                                                ) {
+                                                    isShowNowPlaylistScreen = false
+                                                }
                                             }
                                         }
+                                        // fork:侧栏播放页与背后页面共享状态栏,深色子树不抢系统栏
+                                        ForceDarkContent(affectSystemBars = false) { nowPlayingPanel() }
                                     }
                                 }
                             }

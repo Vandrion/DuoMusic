@@ -90,3 +90,5 @@
    `SHOW_XXX = false` 常量门控（Discord / 备份已下载数据同款），并在 `SettingScreen.kt` 常量处留注释。
 2. 恢复某项时，同步删除本表对应行或在"现状"里更新。
 3. CLAUDE.md 的 Auto-Update Rule 照常适用；本表是其"UI 收缩"维度的明细账。
+
+| 上游 2.7.0 自选应用图标（Liquid Glass/Old-school/Minimalism 亮暗/Pixel 五款） | SettingScreen 整块删除 + expect/actual AppIcon 代码保留 | `SettingScreen.kt`（user_interface 组内,占位注释处）；组件侧 `expect/AppIcon.kt` + android/jvm actual | 2026-11-28 v2.7.0 合并：五款图标素材全是 SimpMusic 品牌,DuoMusic 品牌版未制作 | 素材齐备后从 upstream/dev SettingScreen 同段（appIconOptions Triple 列表+SettingItem）恢复,预览图 composeResources/drawable/app_icon_option_*.png 换 DuoMusic 版 |

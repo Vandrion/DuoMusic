@@ -319,8 +319,9 @@ class LocalPlaylistViewModel(
             }
 
             is PagingActions.Remove -> {
+                // By row, not by song: a song in the playlist twice keeps its other copy (#2933).
                 pagingData.filter {
-                    actions.item.first.videoId != it.first.videoId
+                    actions.item.second.id != it.second.id
                 }
             }
         }
@@ -583,16 +584,18 @@ class LocalPlaylistViewModel(
         }
     }
 
+    /** Removes [pair], the row the user picked, not whichever copy of [song] comes first. */
     fun deleteItem(
         id: Long,
         song: SongEntity,
+        pair: PairSongLocalPlaylist,
     ) {
         viewModelScope.launch {
-            val pair = localPlaylistRepository.getPlaylistPairOfSong(id, song.videoId).lastOrNull() ?: return@launch
             localPlaylistRepository
                 .removeTrackFromLocalPlaylist(
                     id,
                     song,
+                    pair.id,
                     getString(Res.string.delete_song_from_playlist),
                     getString(Res.string.removed_from_YouTube_playlist),
                     getString(Res.string.can_t_delete_from_youtube_playlist),
@@ -604,6 +607,8 @@ class LocalPlaylistViewModel(
                     },
                     onError = {
                         makeToast(it)
+                        // A row already gone from the database must not stay on screen either.
+                        onApplyActions(PagingActions.Remove(song to pair))
                     },
                 )
         }
@@ -1005,16 +1010,16 @@ class LocalPlaylistViewModel(
 
             is LocalPlaylistUIEvent.ShuffleClick -> {
                 viewModelScope.launch {
-                    val listVideoId = localPlaylistRepository.getListTrackVideoId(uiState.value.id)
-                    log("ShuffleClick: uiState id ${uiState.value.id}")
-                    log("ShuffleClick: $listVideoId")
-                    if (listVideoId.isEmpty()) {
+                    // A random row, not a random index into `tracks`: `tracks` keeps the order songs were
+                    // added in, so its index named a different song once the playlist had been reordered.
+                    val rows = localPlaylistRepository.getPlaylistRows(uiState.value.id)
+                    log("ShuffleClick: uiState id ${uiState.value.id}, ${rows.size} rows")
+                    val first = rows.randomOrNull()
+                    if (first == null) {
                         makeToast(getString(Res.string.playlist_is_empty))
                         return@launch
                     }
-                    val random = listVideoId.random()
-                    val randomIndex = listVideoId.indexOf(random)
-                    val firstPlayedTrack = songRepository.getSongById(random).singleOrNull()?.toTrack() ?: return@launch
+                    val firstPlayedTrack = songRepository.getSongById(first.songId).singleOrNull()?.toTrack() ?: return@launch
                     setQueueData(
                         QueueData.Data(
                             listTracks = arrayListOf(firstPlayedTrack),
@@ -1029,7 +1034,7 @@ class LocalPlaylistViewModel(
                             continuation = "",
                         ),
                     )
-                    shufflePlaylist(randomIndex)
+                    shufflePlaylist(first.id)
                 }
             }
         }

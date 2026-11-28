@@ -1476,4 +1476,32 @@ DuoMusic</string>
     <string name="browser_login_refresh">ブラウザプロファイルを更新</string>
     <string name="soundcloud_play_count_info">%1$s - 曲情報</string>
     <string name="update_already_latest">最新バージョンです</string>
+    <!-- 上流 2.7.0 マージバッチ(ラジオビルダー/Replay Mix/歌詞削除/歌詞背景/設定検索/AMOLED/アプリアイコン/スクロール切替/AI プリセット) -->
+    <string name="search_settings">設定を検索</string>
+    <string name="theme_mode_amoled">AMOLED 純黒</string>
+    <string name="animated_lyrics_background">歌詞の流れる背景</string>
+    <string name="animated_lyrics_background_description">アートワークから生成されたゆっくり流れる背景</string>
+    <string name="lyrics_background_pulse">低音に合わせて脈動</string>
+    <string name="lyrics_background_pulse_description">曲の低音に合わせて背景が脈動します</string>
+    <string name="lyrics_background_pulse_needs_animated">先に歌詞の流れる背景をオンにしてください</string>
+    <string name="ai_model_id_required">このプロバイダーでは必須</string>
+    <string name="ai_model_id">モデル ID</string>
+    <string name="search_ai_models">モデルを検索</string>
+    <string name="other_ai_model">その他…</string>
+    <string name="ai_model_list_unavailable">%1$s からモデル一覧を取得できませんでした。</string>
+    <string name="back_to_list">一覧に戻る</string>
+    <string name="scroll_long_text">長いテキストのスクロール</string>
+    <string name="scroll_long_text_description">オフにすると長いタイトルは静止し、はみ出した部分は切り詰められます</string>
+    <string name="create_radio_description">アーティストとジャンルを選んでラジオを作成</string>
+    <string name="delete_lyrics">歌詞を削除</string>
+    <string name="delete_lyrics_confirm">削除すると、この端末では同じ歌詞は再度表示されません。あなたが投稿したものはサーバーからも削除され、他人の投稿には反対票として記録されます。削除しますか?</string>
+    <string name="replay_mix">Replay Mix</string>
+    <string name="replay_mix_subtitle">最近よく聴いた曲 · 毎日更新</string>
+    <string name="app_icon_title">アプリアイコン</string>
+    <string name="app_icon_liquid_glass">リキッドグラス</string>
+    <string name="app_icon_old_school">クラシック</string>
+    <string name="app_icon_minimalism_light">ミニマル ライト</string>
+    <string name="app_icon_minimalism_dark">ミニマル ダーク</string>
+    <string name="app_icon_pixel">Pixel</string>
+    <string name="app_icon_close_warning">アプリアイコンを変更するとアプリが終了します。新しいアイコンから再度開いてください。変更しますか?</string>
 </resources>

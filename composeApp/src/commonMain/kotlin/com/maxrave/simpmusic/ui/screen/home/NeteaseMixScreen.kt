@@ -654,7 +654,8 @@ internal fun NeteaseDailySection(
             val wide = maxWidth >= 600.dp
             HorizontalCenteredHeroCarousel(
                 state = state,
-                maxItemWidth = heroWidth,
+                // material3 1.5 轮播参数更名(preferredItemWidth,同槽位)
+                preferredItemWidth = heroWidth,
                 itemSpacing = 8.dp,
                 contentPadding = PaddingValues(horizontal = 10.dp),
                 modifier =

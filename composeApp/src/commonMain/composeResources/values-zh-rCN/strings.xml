@@ -1474,4 +1474,32 @@
     <string name="browser_login_refresh">刷新浏览器配置文件</string>
     <string name="soundcloud_play_count_info">%1$s - 歌曲信息</string>
     <string name="update_already_latest">已是最新版本</string>
+    <!-- 上游 2.7.0 合并批次(电台生成器/Replay Mix/删歌词/歌词背景/设置搜索/AMOLED/应用图标/滚动开关/AI 预设) -->
+    <string name="search_settings">搜索设置</string>
+    <string name="theme_mode_amoled">AMOLED 纯黑</string>
+    <string name="animated_lyrics_background">歌词流动背景</string>
+    <string name="animated_lyrics_background_description">根据封面生成的缓慢流动背景</string>
+    <string name="lyrics_background_pulse">随低音起伏</string>
+    <string name="lyrics_background_pulse_description">背景随歌曲低音脉冲</string>
+    <string name="lyrics_background_pulse_needs_animated">先开启歌词流动背景才能使用</string>
+    <string name="ai_model_id_required">该供应商必填</string>
+    <string name="ai_model_id">模型 ID</string>
+    <string name="search_ai_models">搜索模型</string>
+    <string name="other_ai_model">其他…</string>
+    <string name="ai_model_list_unavailable">无法从 %1$s 获取模型列表。</string>
+    <string name="back_to_list">返回列表</string>
+    <string name="scroll_long_text">长文本滚动</string>
+    <string name="scroll_long_text_description">关闭后长标题静止,超出部分截断</string>
+    <string name="create_radio_description">选择艺人与流派,调出一个电台</string>
+    <string name="delete_lyrics">删除歌词</string>
+    <string name="delete_lyrics_confirm">删除后本设备不再显示这份歌词。若歌词由你贡献,也会从服务器移除;不是你贡献的则记一次反对票。确定删除吗?</string>
+    <string name="replay_mix">Replay Mix</string>
+    <string name="replay_mix_subtitle">近期最常听 · 每日更新</string>
+    <string name="app_icon_title">应用图标</string>
+    <string name="app_icon_liquid_glass">液态玻璃</string>
+    <string name="app_icon_old_school">经典款</string>
+    <string name="app_icon_minimalism_light">极简亮色</string>
+    <string name="app_icon_minimalism_dark">极简暗色</string>
+    <string name="app_icon_pixel">Pixel</string>
+    <string name="app_icon_close_warning">切换应用图标会关闭应用,请从新图标重新打开。确定更换吗?</string>
 </resources>

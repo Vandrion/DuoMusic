@@ -18,6 +18,7 @@ import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.browse.playlist.Author
 import com.maxrave.domain.data.model.browse.playlist.PlaylistBrowse
 import com.maxrave.domain.data.model.browse.playlist.PlaylistState
+import com.maxrave.domain.data.model.streams.YouTubeWatchEndpoint
 import com.maxrave.simpmusic.expect.cloudUploadBodyFactory
 import com.maxrave.simpmusic.expect.readCloudUploadFile
 import com.maxrave.simpmusic.expect.readCloudUploadFileName
@@ -802,7 +803,15 @@ class PlaylistViewModel(
                                 _tracks.value = data.first.tracks
                                 _continuation.value = data.second
                                 if (data.second.isNullOrEmpty()) _tracksListState.value = ListState.PAGINATION_EXHAUST
-                                playlistRepository.insertRadioPlaylist(data.first.toPlaylistEntity())
+                                // insertRadioPlaylist replaces the whole row, so a saved radio keeps its
+                                // heart only if the fresh row carries it over. The row it leaves is what the
+                                // heart reads and what Favorite Playlists lists: title, artwork and id.
+                                val fresh = data.first.toPlaylistEntity()
+                                val saved = playlistRepository.getPlaylist(fresh.id).firstOrNull()
+                                playlistRepository.insertRadioPlaylist(
+                                    saved?.let { fresh.copy(liked = it.liked, favoriteAt = it.favoriteAt) } ?: fresh,
+                                )
+                                _playlistEntity.value = playlistRepository.getPlaylist(fresh.id).firstOrNull()
                             }
 
                             else -> {
@@ -1286,8 +1295,32 @@ class PlaylistViewModel(
         liked: Boolean,
         id: String,
     ) {
-        // 收藏心=云端账号状态:直接转发云端切换,本地行随结果镜像
+        // 收藏心=云端账号状态:直接转发云端切换,本地行随结果镜像(fork 收藏云端化终稿)。
+        // 上游 2.7.0 电台可收藏(id 保存+重建打开)由 setRemoteSaved 云端路径天然覆盖,
+        // 不取其本地 updatePlaylistLiked+全量拉 tracks 的旧路径
         setRemoteSaved(liked)
+    }
+
+    /** A radio goes by its own name, as YouTube's mixes do; a playlist is `Playlist "<title>"`. */
+    private fun queueName(data: PlaylistState): String =
+        if (data.isRadio) data.title else "${getString(Res.string.playlist)} \"${data.title}\""
+
+    /** Plays the songs already loaded in a random order, for when YouTube cannot be asked; false when there are none. */
+    private fun playLoadedTracksShuffled(data: PlaylistState): Boolean {
+        val shuffled = tracks.value.shuffled()
+        val first = shuffled.firstOrNull() ?: return false
+        setQueueData(
+            QueueData.Data(
+                listTracks = shuffled.toCollection(arrayListOf<Track>()),
+                firstPlayedTrack = first,
+                playlistId = data.id,
+                playlistName = "\"${data.title}\" ${getString(Res.string.shuffle)}",
+                playlistType = PlaylistType.PLAYLIST,
+                continuation = null,
+            ),
+        )
+        loadMediaItem(first, Config.PLAYLIST_CLICK, 0)
+        return true
     }
 
     fun onUIEvent(event: PlaylistUIEvent) {
@@ -1303,11 +1336,7 @@ class PlaylistViewModel(
                         listTracks = loadedList.toCollection(arrayListOf<Track>()),
                         firstPlayedTrack = clickedSong,
                         playlistId = data.id,
-                        playlistName = "${
-                            getString(
-                                Res.string.playlist,
-                            )
-                        } \"${data.title}\"",
+                        playlistName = queueName(data),
                         playlistType = PlaylistType.PLAYLIST,
                         continuation = continuation.value,
                     ),
@@ -1333,11 +1362,7 @@ class PlaylistViewModel(
                         listTracks = loadedList.toCollection(arrayListOf<Track>()),
                         firstPlayedTrack = clickedSong,
                         playlistId = data.id,
-                        playlistName = "${
-                            getString(
-                                Res.string.playlist,
-                            )
-                        } \"${data.title}\"",
+                        playlistName = queueName(data),
                         playlistType = PlaylistType.PLAYLIST,
                         continuation = continuation.value,
                     ),
@@ -1350,11 +1375,11 @@ class PlaylistViewModel(
             }
 
             PlaylistUIEvent.Shuffle -> {
-                val shuffleEndpoint = data.shuffleEndpoint
-                // 网易歌单/云盘没有 YT 的 shuffleEndpoint:本地洗牌已加载曲目直接起播
+                val shuffleEndpointData = data.shuffleEndpoint
+                // fork:网易歌单/云盘没有 YT 的 shuffleEndpoint:本地洗牌已加载曲目直接起播
                 // (与艺人页随机播放同款,35c997bd);分页未拉完先洗已加载部分,
                 // 后续仍走队列 continuation 续拉
-                if (shuffleEndpoint == null &&
+                if (shuffleEndpointData == null &&
                     (data.id.toLongOrNull() != null || data.id == NETEASE_CLOUD_DISK_PLAYLIST_ID)
                 ) {
                     val loaded = tracks.value
@@ -1376,41 +1401,35 @@ class PlaylistViewModel(
                     loadMediaItem(shuffled.first(), Config.PLAYLIST_CLICK, 0)
                     return
                 }
-                if (shuffleEndpoint == null) {
-                    makeToast(
-                        getString(Res.string.shuffle_not_available),
-                    )
-                    return
-                } else {
-                    viewModelScope.launch {
-                        songRepository.getRadioFromEndpoint(shuffleEndpoint).collectLatest { res ->
-                            val result = res.data
-                            when (res) {
-                                is Resource.Success if (result != null) -> {
-                                    Logger.d(tag, "Shuffle data: ${result.first.size}")
-                                    setQueueData(
-                                        QueueData.Data(
-                                            listTracks = result.first.toCollection(arrayListOf<Track>()),
-                                            firstPlayedTrack = result.first.firstOrNull() ?: return@collectLatest,
-                                            playlistId = shuffleEndpoint.playlistId,
-                                            playlistName = "\"${data.title}\" ${getString(Res.string.shuffle)}",
-                                            playlistType = PlaylistType.RADIO,
-                                            continuation = result.second,
-                                        ),
-                                    )
-                                    loadMediaItem(
-                                        result.first.firstOrNull() ?: return@collectLatest,
-                                        Config.RADIO_CLICK,
-                                        0,
-                                    )
-                                }
-
-                                else -> {
-                                    makeToast(
-                                        res.message ?: getString(Res.string.error),
-                                    )
-                                }
-                            }
+                // 上游 2.7.0(#2054/#2083/#2814):YT 侧 shuffleEndpoint 缺失(离线歌单/解析不出)
+                // 时按 YT 自家 Shuffle 语义合成固定 params 端点;请求失败回退洗已加载曲目
+                val playlistId = data.id.removePrefix("VL")
+                val shuffleEndpoint =
+                    shuffleEndpointData
+                        ?: YouTubeWatchEndpoint(
+                            playlistId = playlistId,
+                            params = if (playlistId.startsWith("RD")) RADIO_SHUFFLE_PARAMS else SHUFFLE_PARAMS,
+                        )
+                viewModelScope.launch {
+                    songRepository.getRadioFromEndpoint(shuffleEndpoint).collectLatest { res ->
+                        val shuffledTracks = res.data?.first.orEmpty()
+                        val first = shuffledTracks.firstOrNull()
+                        if (res is Resource.Success && first != null) {
+                            Logger.d(tag, "Shuffle data: ${shuffledTracks.size}")
+                            setQueueData(
+                                QueueData.Data(
+                                    listTracks = shuffledTracks.toCollection(arrayListOf<Track>()),
+                                    firstPlayedTrack = first,
+                                    playlistId = shuffleEndpoint.playlistId,
+                                    playlistName = "\"${data.title}\" ${getString(Res.string.shuffle)}",
+                                    playlistType = PlaylistType.RADIO,
+                                    continuation = res.data?.second,
+                                ),
+                            )
+                            loadMediaItem(first, Config.RADIO_CLICK, 0)
+                        } else if (!playLoadedTracksShuffled(data)) {
+                            // No connection (a downloaded playlist offline) falls back to the songs already here.
+                            makeToast(res.message ?: getString(Res.string.shuffle_not_available))
                         }
                     }
                 }
@@ -1795,3 +1814,9 @@ enum class ListState {
     ERROR,
     PAGINATION_EXHAUST,
 }
+
+// The params YouTube puts on a Shuffle button: playlists and albums (PL…, OLAK…) carry SHUFFLE_PARAMS, which
+// ytmusicapi also sends for `get_watch_playlist(shuffle=True)`; RD… ids (RDCLAK… playlists, an artist's RDAO…
+// shuffle) carry RADIO_SHUFFLE_PARAMS.
+private const val SHUFFLE_PARAMS = "wAEB8gECKAE%3D"
+private const val RADIO_SHUFFLE_PARAMS = "wAEB8gECGAE%3D"

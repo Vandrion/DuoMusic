@@ -43,6 +43,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -110,6 +111,8 @@ import com.maxrave.domain.utils.toTrack
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.ui.HorizontalScrollBar
 import com.maxrave.simpmusic.extension.getStringBlocking
+import com.maxrave.simpmusic.extension.mouseDragScroll
+import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
@@ -593,6 +596,7 @@ fun SectionHeaderButton(
  * starts its radio, anything else opens its page. Shared by Home's rows and the "More" page, so an
  * item behaves the same in both.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeContentCard(
     temp: Content,
@@ -614,13 +618,39 @@ fun HomeContentCard(
                 )
             }, data = temp, fillMaxWidth = fillMaxWidth)
         } else {
-            HomeItemContentPlaylist(onClick = {
-                navController.navigate(
-                    PlaylistDestination(
-                        playlistId = playlistId,
-                    ),
+            // A long press offers Like and Share for the playlist or radio without opening it.
+            var showMenu by remember { mutableStateOf(false) }
+            HomeItemContentPlaylist(
+                onClick = {
+                    navController.navigate(
+                        PlaylistDestination(
+                            playlistId = playlistId,
+                        ),
+                    )
+                },
+                onLongClick = { showMenu = true },
+                data = temp,
+                fillMaxWidth = fillMaxWidth,
+                onPlay = temp.hoverPlay(viewModel),
+            )
+            if (showMenu) {
+                PlaylistBottomSheet(
+                    onDismiss = { showMenu = false },
+                    playlistId = playlistId,
+                    playlistName = temp.title,
+                    // The id the card opens, which is also the id the playlist page saves under.
+                    saveAs =
+                        PlaylistEntity(
+                            id = playlistId,
+                            title = temp.title,
+                            // The card's own subtitle is every run YouTube sent joined ("Thế Anh Trần •
+                            // 9.8K views"); the author is its first part. `artists` cannot be used here:
+                            // on playlist cards it holds the view count.
+                            author = temp.description?.substringBefore(" • ")?.trim()?.takeIf { it.isNotEmpty() },
+                            thumbnails = temp.thumbnails.lastOrNull()?.url ?: "",
+                        ),
                 )
-            }, data = temp, fillMaxWidth = fillMaxWidth, onPlay = temp.hoverPlay(viewModel))
+            }
         }
     } else if ((browseId != null && temp.videoId == null) || (browseId != null && temp.videoId == "")) {
         if (browseId.startsWith("UC")) {
@@ -842,6 +872,7 @@ fun NavController.navigateToMoreEndpoint(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeItemContentPlaylist(
     onClick: () -> Unit,
@@ -1149,8 +1180,11 @@ fun HomeItemContentPlaylist(
                 modifier =
                     textWidth
                         .wrapContentHeight(align = Alignment.CenterVertically)
-                        .padding(start = 10.dp)
-                        ,
+                        .titleMarquee(
+                            initialDelayMillis = 2000,
+                            repeatDelayMillis = 2000,
+                            velocity = 25.dp,
+                        ),
             )
         }
     }
@@ -1226,6 +1260,11 @@ fun QuickPicksItem(
                             .wrapContentHeight(align = Alignment.CenterVertically)
                             .padding(
                                 bottom = 3.dp,
+                            ).titleMarquee(
+                                iterations = Int.MAX_VALUE,
+                                initialDelayMillis = 2000,
+                                repeatDelayMillis = 2000,
+                                velocity = 25.dp,
                             ),
                 )
                 LazyRow(verticalAlignment = Alignment.CenterVertically) {
@@ -1254,7 +1293,11 @@ fun QuickPicksItem(
                                 Modifier
                                     .fillMaxWidth()
                                     .wrapContentHeight(align = Alignment.CenterVertically)
-                                    ,
+                                    .titleMarquee(
+                                        initialDelayMillis = 2000,
+                                        repeatDelayMillis = 2000,
+                                        velocity = 25.dp,
+                                    ),
                         )
                     }
                 }
@@ -1365,7 +1408,11 @@ fun HomeItemSong(
                     modifier =
                         textWidth
                             .wrapContentHeight(align = Alignment.CenterVertically)
-                            .padding(start = 10.dp, top = 3.dp, bottom = 3.dp),
+                            .titleMarquee(
+                                initialDelayMillis = 2000,
+                                repeatDelayMillis = 2000,
+                                velocity = 25.dp,
+                            ).padding(vertical = 3.dp),
                 )
             }
         }
@@ -1467,7 +1514,11 @@ fun HomeItemVideo(
                         Modifier
                             .weight(1f)
                             .wrapContentHeight(align = Alignment.CenterVertically)
-                            ,
+                            .titleMarquee(
+                                initialDelayMillis = 2000,
+                                repeatDelayMillis = 2000,
+                                velocity = 25.dp,
+                            ),
                 )
             }
         }
@@ -1569,7 +1620,11 @@ fun HomeItemArtist(
                 modifier =
                     textWidth
                         .wrapContentHeight(align = Alignment.CenterVertically)
-                        ,
+                        .titleMarquee(
+                            initialDelayMillis = 2000,
+                            repeatDelayMillis = 2000,
+                            velocity = 25.dp,
+                        ),
             )
         }
     }
@@ -1704,7 +1759,11 @@ fun ItemVideoChart(
                             Modifier
                                 .width(210.dp)
                                 .wrapContentHeight(align = Alignment.CenterVertically)
-                                .padding(vertical = 3.dp),
+                                .titleMarquee(
+                                    initialDelayMillis = 2000,
+                                    repeatDelayMillis = 2000,
+                                    velocity = 25.dp,
+                                ).padding(vertical = 3.dp),
                     )
                 }
             }
@@ -1809,8 +1868,12 @@ fun ItemArtistChart(
                     modifier =
                         Modifier
                             .wrapContentHeight(align = Alignment.CenterVertically)
-                            ,
-                    )
+                            .titleMarquee(
+                                initialDelayMillis = 2000,
+                                repeatDelayMillis = 2000,
+                                velocity = 25.dp,
+                            ),
+                )
                 }
             }
         }
@@ -1913,7 +1976,11 @@ fun ItemTrackChart(
                         Modifier
                             .fillMaxWidth()
                             .wrapContentHeight(align = Alignment.CenterVertically)
-                            ,
+                            .titleMarquee(
+                                initialDelayMillis = 2000,
+                                repeatDelayMillis = 2000,
+                                velocity = 25.dp,
+                            ),
                 )
             }
         }

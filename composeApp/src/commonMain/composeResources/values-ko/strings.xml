@@ -1467,4 +1467,32 @@ DuoMusic</string>
     <string name="browser_login_refresh">브라우저 프로필 새로 고침</string>
     <string name="soundcloud_play_count_info">%1$s - 곡 정보</string>
     <string name="update_already_latest">최신 버전입니다</string>
+    <!-- 업스트림 2.7.0 병합(라디오 빌더/Replay Mix/가사 삭제/가사 배경/설정 검색/AMOLED/앱 아이콘/스크롤 전환/AI 프리셋) -->
+    <string name="search_settings">설정 검색</string>
+    <string name="theme_mode_amoled">AMOLED 순흑</string>
+    <string name="animated_lyrics_background">가사 흐르는 배경</string>
+    <string name="animated_lyrics_background_description">앨범 커버에서 생성된 느리게 흐르는 배경</string>
+    <string name="lyrics_background_pulse">저음 맥동</string>
+    <string name="lyrics_background_pulse_description">곡의 저음에 맞춰 배경이 맥동합니다</string>
+    <string name="lyrics_background_pulse_needs_animated">먼저 가사 흐르는 배경을 켜세요</string>
+    <string name="ai_model_id_required">이 공급자에는 필수</string>
+    <string name="ai_model_id">모델 ID</string>
+    <string name="search_ai_models">모델 검색</string>
+    <string name="other_ai_model">기타…</string>
+    <string name="ai_model_list_unavailable">%1$s에서 모델 목록을 가져올 수 없습니다.</string>
+    <string name="back_to_list">목록으로 돌아가기</string>
+    <string name="scroll_long_text">긴 텍스트 스크롤</string>
+    <string name="scroll_long_text_description">끄면 긴 제목이 고정되고 넘치는 부분은 잘립니다</string>
+    <string name="create_radio_description">아티스트와 장르를 골라 라디오 만들기</string>
+    <string name="delete_lyrics">가사 삭제</string>
+    <string name="delete_lyrics_confirm">삭제하면 이 기기에서 같은 가사가 다시 표시되지 않습니다. 직접 기여한 가사는 서버에서도 삭제되며, 다른 사람의 것이라면 반대 표로 기록됩니다. 삭제할까요?</string>
+    <string name="replay_mix">Replay Mix</string>
+    <string name="replay_mix_subtitle">최근 많이 들은 곡 · 매일 업데이트</string>
+    <string name="app_icon_title">앱 아이콘</string>
+    <string name="app_icon_liquid_glass">리퀴드 글래스</string>
+    <string name="app_icon_old_school">클래식</string>
+    <string name="app_icon_minimalism_light">미니멀 라이트</string>
+    <string name="app_icon_minimalism_dark">미니멀 다크</string>
+    <string name="app_icon_pixel">Pixel</string>
+    <string name="app_icon_close_warning">앱 아이콘을 변경하면 앱이 종료됩니다. 새 아이콘에서 다시 열어 주세요. 변경할까요?</string>
 </resources>

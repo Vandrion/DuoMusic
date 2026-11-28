@@ -100,6 +100,8 @@ internal fun LibraryYouTubeTab(
     // "创建的歌单"分区固定入口:弹窗在本文件,建单走 VM(成功后静默刷新)
     onCreatePlaylist: (name: String) -> Unit = {},
     onScrolling: (onTop: Boolean) -> Unit = {},
+    // 上游 2.7.0 收藏预览卡+Replay Mix 卡(跨源通用,读本地库表):tab 顶部 item 渲染
+    topCards: (@Composable () -> Unit)? = null,
 ) {
     // 长按目标:待确认删除(自建)/取消收藏(他人歌单)的写操作,均弹窗确认
     var deletePlaylistTarget by remember { mutableStateOf<PlaylistsResult?>(null) }
@@ -178,6 +180,11 @@ internal fun LibraryYouTubeTab(
                     contentPadding = gridContentPadding,
                     state = state,
                 ) {
+                    // 收藏预览卡+Replay Mix 卡(上游 2.7.0;overview 读本地库表,跨源通用)
+                    if (topCards != null) {
+                        item(key = "top_cards", span = { GridItemSpan(maxLineSpan) }) { topCards() }
+                    }
+
                     // 系统歌单置顶满行(红心歌单 Liked Music 等),不与自建混排
                     if (autoList.isNotEmpty()) {
                         items(autoList, span = { GridItemSpan(maxLineSpan) }, key = { "yt_auto_${it.browseId}" }) { playlist ->

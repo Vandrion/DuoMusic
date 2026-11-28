@@ -107,6 +107,7 @@ import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.extension.copy
 import com.maxrave.simpmusic.extension.isScrollingUp
+import com.maxrave.simpmusic.extension.mouseDragScroll
 import com.maxrave.simpmusic.extension.ultraThinBarStyle
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
@@ -222,6 +223,21 @@ fun LibraryScreen(
     // 🚨必须 koinInject 不能 koinViewModel——后者会把 single 登记进库页 entry 的
     // ViewModelStore,store 被清时播客单例陪葬 onCleared(SharedViewModel 同款事故,2026-10-28)
     val neteasePodcastViewModel: NeteasePodcastViewModel = koinInject()
+
+    // 上游 2.7.0 收藏卡预览 + Replay Mix 卡(库页"您的 YouTube Music"tab 顶部)。
+    // Wrapped chip 已隐藏但 localTrackingEnabled 仍被 Replay Mix 卡的刷新节奏使用
+    val localTrackingEnabled by viewModel.localTrackingEnabled.collectAsStateWithLifecycle(initialValue = false)
+    val libraryOverview by viewModel.libraryOverview.collectAsStateWithLifecycle()
+    val cachedPreview by viewModel.cachedPreview.collectAsStateWithLifecycle()
+    // The player cache is no table to observe, so the Cached card is read again each time the
+    // screen is shown — coming back from the list after removing a song included.
+    if (getPlatform() == Platform.Android) {
+        LaunchedEffect(Unit) { viewModel.refreshCachedPreview() }
+    }
+    val replayMixPreview by viewModel.replayMixPreview.collectAsStateWithLifecycle()
+    LaunchedEffect(localTrackingEnabled) {
+        if (localTrackingEnabled) viewModel.refreshReplayMixPreview()
+    }
 
     val selectionState = rememberSongSelectionState()
     val selectionViewModel: SongSelectionViewModel = koinViewModel()
@@ -508,6 +524,16 @@ fun LibraryScreen(
                     onUnsubscribePlaylist = { viewModel.unsubscribeYouTubePlaylist(it) },
                     onCreatePlaylist = { viewModel.createYouTubePlaylistInLibrary(it) },
                     onScrolling = tabScrolling,
+                    topCards = {
+                        // 上游 2.7.0 收藏预览卡+Replay Mix 卡;Cached 卡仅 Android 有盘上缓存
+                        LibraryTilingBox(
+                            navController = navController,
+                            overview = libraryOverview,
+                            cached = cachedPreview,
+                            replayMix = replayMixPreview,
+                            showReplayMix = localTrackingEnabled,
+                        )
+                    },
                 )
             }
 
@@ -531,6 +557,17 @@ fun LibraryScreen(
                     subscribedMv = subscribedMvSummary,
                     cloudDiskEntry = cloudDiskEntry,
                     onScrolling = tabScrolling,
+                    topCards = {
+                        // 网易同步(用户定案"YTM 的 UI 改动网易要同步"):同一组卡跨源渲染,
+                        // 数据读本地库表——红心/关注/最常听含网易来源的行
+                        LibraryTilingBox(
+                            navController = navController,
+                            overview = libraryOverview,
+                            cached = null,
+                            replayMix = replayMixPreview,
+                            showReplayMix = localTrackingEnabled,
+                        )
+                    },
                 )
             }
 
@@ -981,12 +1018,12 @@ private fun LibrarySectionHeader(
     onOpenDownloads: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
+        // 上游 2.7.0 新签名:预览卡体系。这些隐藏 chip 页(您的库遗留入口)无预览数据,
+        // 传 null 画空槽卡
         LibraryTilingBox(
             navController = navController,
-            onOpenPlaylists = onOpenPlaylists,
-            onOpenCollections = onOpenCollections,
-            onOpenPodcasts = onOpenPodcasts,
-            onOpenDownloads = onOpenDownloads,
+            overview = null,
+            cached = null,
         )
         Text(
             text = title,

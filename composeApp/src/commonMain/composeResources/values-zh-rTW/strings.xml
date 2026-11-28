@@ -1481,4 +1481,32 @@ DuoMusic</string>
     <string name="netease_quality_sky">沉浸環繞聲 (VIP)</string>
     <string name="netease_quality_jymaster">超清母帶 (VIP)</string>
     <string name="update_already_latest">已是最新版本</string>
+    <!-- 上游 2.7.0 合併批次(電台產生器/Replay Mix/刪歌詞/歌詞背景/設定搜尋/AMOLED/應用程式圖示/捲動開關/AI 預設) -->
+    <string name="search_settings">搜尋設定</string>
+    <string name="theme_mode_amoled">AMOLED 純黑</string>
+    <string name="animated_lyrics_background">歌詞流動背景</string>
+    <string name="animated_lyrics_background_description">根據封面產生的緩慢流動背景</string>
+    <string name="lyrics_background_pulse">隨低音起伏</string>
+    <string name="lyrics_background_pulse_description">背景隨歌曲低音脈衝</string>
+    <string name="lyrics_background_pulse_needs_animated">先開啟歌詞流動背景才能使用</string>
+    <string name="ai_model_id_required">此供應商必填</string>
+    <string name="ai_model_id">模型 ID</string>
+    <string name="search_ai_models">搜尋模型</string>
+    <string name="other_ai_model">其他…</string>
+    <string name="ai_model_list_unavailable">無法從 %1$s 取得模型清單。</string>
+    <string name="back_to_list">返回清單</string>
+    <string name="scroll_long_text">長文字捲動</string>
+    <string name="scroll_long_text_description">關閉後長標題靜止,超出部分截斷</string>
+    <string name="create_radio_description">選擇藝人與流派,調出一個電台</string>
+    <string name="delete_lyrics">刪除歌詞</string>
+    <string name="delete_lyrics_confirm">刪除後本裝置不再顯示這份歌詞。若歌詞由你貢獻,也會從伺服器移除;不是你貢獻的則記一次反對票。確定刪除嗎?</string>
+    <string name="replay_mix">Replay Mix</string>
+    <string name="replay_mix_subtitle">近期最常聽 · 每日更新</string>
+    <string name="app_icon_title">應用程式圖示</string>
+    <string name="app_icon_liquid_glass">液態玻璃</string>
+    <string name="app_icon_old_school">經典款</string>
+    <string name="app_icon_minimalism_light">極簡亮色</string>
+    <string name="app_icon_minimalism_dark">極簡暗色</string>
+    <string name="app_icon_pixel">Pixel</string>
+    <string name="app_icon_close_warning">切換應用程式圖示會關閉應用程式,請從新圖示重新開啟。確定更換嗎?</string>
 </resources>
