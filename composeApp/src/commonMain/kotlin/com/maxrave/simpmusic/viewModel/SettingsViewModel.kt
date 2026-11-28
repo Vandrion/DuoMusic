@@ -236,9 +236,6 @@ class SettingsViewModel(
     private var _contributor: MutableStateFlow<Pair<String, String>> = MutableStateFlow(Pair("", ""))
     val contributor: StateFlow<Pair<String, String>> = _contributor
 
-    private var _backupDownloaded: MutableStateFlow<Boolean> = MutableStateFlow(false)
-    val backupDownloaded: StateFlow<Boolean> = _backupDownloaded
-
     private var _enableLiquidGlass: MutableStateFlow<Boolean> = MutableStateFlow(false)
     val enableLiquidGlass: StateFlow<Boolean> = _enableLiquidGlass
 
@@ -380,7 +377,6 @@ class SettingsViewModel(
         getAutoDownloadLikedSongs()
         getSmartDownloads()
         getContributorNameAndEmail()
-        getBackupDownloaded()
         getUpdateChannel()
         getEnableLiquidGlass()
         viewModelScope.launch {
@@ -856,21 +852,6 @@ class SettingsViewModel(
         viewModelScope.launch {
             dataStoreManager.setUpdateChannel(channel)
             getUpdateChannel()
-        }
-    }
-
-    private fun getBackupDownloaded() {
-        viewModelScope.launch {
-            dataStoreManager.backupDownloaded.collect { backupDownloaded ->
-                _backupDownloaded.value = backupDownloaded == DataStoreManager.TRUE
-            }
-        }
-    }
-
-    fun setBackupDownloaded(backupDownloaded: Boolean) {
-        viewModelScope.launch {
-            dataStoreManager.setBackupDownloaded(backupDownloaded)
-            getBackupDownloaded()
         }
     }
 
@@ -1677,7 +1658,7 @@ class SettingsViewModel(
             runCatching {
                 makeToast(getString(Res.string.backup_in_progress))
                 withContext(Dispatchers.IO) {
-                    backupNative(commonRepository, uri, backupDownloaded.value)
+                    backupNative(commonRepository, uri)
                 }
             }.onSuccess {
                 withContext(Dispatchers.Main) {
@@ -2726,7 +2707,6 @@ expect suspend fun readPickedFile(uri: Uri): ByteArray
 expect suspend fun backupNative(
     commonRepository: CommonRepository,
     uri: Uri,
-    backupDownloaded: Boolean,
 )
 
 /**

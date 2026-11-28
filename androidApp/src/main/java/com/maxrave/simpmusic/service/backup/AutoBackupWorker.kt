@@ -8,8 +8,6 @@ import androidx.core.net.toUri
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.maxrave.common.DB_NAME
-import com.maxrave.common.DOWNLOAD_EXOPLAYER_FOLDER
-import com.maxrave.common.EXOPLAYER_DB_NAME
 import com.maxrave.common.SETTINGS_FILENAME
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.CommonRepository
@@ -49,12 +47,11 @@ class AutoBackupWorker(
             }
 
             // Get backup settings
-            val backupDownloaded = dataStoreManager.backupDownloaded.first() == DataStoreManager.TRUE
             val maxFiles = dataStoreManager.autoBackupMaxFiles.first()
             val customLocation = dataStoreManager.getString("backup_location").first().takeUnless { it.isNullOrBlank() }
 
             // Create temp backup file
-            val tempBackupFile = createBackupFile(backupDownloaded)
+            val tempBackupFile = createBackupFile()
 
             // Save into the configured backup folder, or Documents/SimpMusic by default
             val success = saveBackup(tempBackupFile, customLocation)
@@ -82,7 +79,7 @@ class AutoBackupWorker(
         }
     }
 
-    private suspend fun createBackupFile(backupDownloaded: Boolean): File {
+    private suspend fun createBackupFile(): File {
         val tempFile = File(context.cacheDir, "temp_backup.zip")
 
         FileOutputStream(tempFile).buffered().use { bufferedOutput ->
@@ -106,49 +103,10 @@ class AutoBackupWorker(
                     zipOutputStream.closeEntry()
                 }
 
-                // Backup downloaded data if enabled
-                if (backupDownloaded) {
-                    // Backup ExoPlayer database
-                    val exoPlayerDb = context.getDatabasePath(EXOPLAYER_DB_NAME)
-                    if (exoPlayerDb.exists()) {
-                        zipOutputStream.putNextEntry(ZipEntry(EXOPLAYER_DB_NAME))
-                        exoPlayerDb.inputStream().buffered().use { inputStream ->
-                            inputStream.copyTo(zipOutputStream)
-                        }
-                        zipOutputStream.closeEntry()
-                    }
-
-                    // Backup download folder
-                    val downloadFolder = File(context.filesDir, DOWNLOAD_EXOPLAYER_FOLDER)
-                    if (downloadFolder.exists() && downloadFolder.isDirectory) {
-                        backupFolder(downloadFolder, DOWNLOAD_EXOPLAYER_FOLDER, zipOutputStream)
-                    }
-                }
             }
         }
 
         return tempFile
-    }
-
-    private fun backupFolder(
-        folder: File,
-        baseName: String,
-        zipOutputStream: ZipOutputStream,
-    ) {
-        if (!folder.exists() || !folder.isDirectory) return
-
-        folder.listFiles()?.forEach { file ->
-            if (file.isFile) {
-                val entryName = "$baseName/${file.name}"
-                zipOutputStream.putNextEntry(ZipEntry(entryName))
-                file.inputStream().buffered().use { inputStream ->
-                    inputStream.copyTo(zipOutputStream)
-                }
-                zipOutputStream.closeEntry()
-            } else if (file.isDirectory) {
-                backupFolder(file, "$baseName/${file.name}", zipOutputStream)
-            }
-        }
     }
 
     private fun saveBackup(

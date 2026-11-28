@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -590,27 +591,21 @@ import java.time.format.DateTimeFormatter
 // the section as-is.
 private const val SHOW_DISCORD_SETTINGS = false
 
-// "Backup downloaded data" is shelved (2026-09-20): downloads live in the private SimpleCache
-// and bloating backup zips with them isn't wanted. The DataStore flag (default off),
-// SettingsViewModel setter and the backup/restore pipeline branches all stay compiled — flip
-// this to true to restore the toggle as-is.
-private const val SHOW_BACKUP_DOWNLOADED_SETTINGS = false
+// "Backup downloaded data" deleted 2026-11-28 (owner call): downloads live in the private
+// SimpleCache and bloating backup zips with them isn't wanted. The DataStore key stays unused
+// (DataStore keys are never removed once shipped), the rest is gone.
 
-// "Import playlists" is shelved (2026-09-20): the owner doesn't migrate from Spotify/other YT
-// clients anymore. The file picker launcher, ImportViewModel and the progress dialog all stay
-// compiled — flip this to true to restore the section as-is.
-private const val SHOW_IMPORT_PLAYLIST_SETTINGS = false
+// "Import playlists" is being deleted 2026-11-28 (owner call): see SHOW_IMPORT_PLAYLIST_SETTINGS.
 
 // "Keep showing your YouTube playlist when offline" is hidden (2026-09-20): the owner asked for
 // it to go. The DataStore key, SettingsViewModel state/setter and the PlaylistRepositoryImpl
 // offline-fallback branch all stay compiled — flip this to true to restore the toggle as-is.
 private const val SHOW_KEEP_YOUTUBE_PLAYLIST_OFFLINE = false
 
-// "Devices" (login sync, QR sign-in handoff to desktop) is hidden (2026-09-25): the owner doesn't
-// use it yet — the sync only carries YT/Spotify/Discord/Lastfm sign-ins, no NetEase cookie. The
-// loginSync module, dialog, QrScanner and both view models all stay compiled — flip this to true
-// to restore the section as-is.
-private const val SHOW_LOGIN_SYNC_SETTINGS = false
+// "Devices" (login sync, QR sign-in handoff to desktop) restored 2026-11-28 (owner call): the
+// duomusic:// protocol line shipped in v3.13.0, the phone-side entry goes live with it. The sync
+// only carries YT/Spotify/Discord/Lastfm sign-ins, no NetEase cookie.
+private const val SHOW_LOGIN_SYNC_SETTINGS = true
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -765,7 +760,6 @@ fun SettingScreen(
     val localNetworkPermission = rememberLocalNetworkPermission()
     val helpBuildLyricsDatabase by viewModel.helpBuildLyricsDatabase.collectAsStateWithLifecycle()
     val contributor by viewModel.contributor.collectAsStateWithLifecycle()
-    val backupDownloaded by viewModel.backupDownloaded.collectAsStateWithLifecycle()
     val autoBackupEnabled by viewModel.autoBackupEnabled.collectAsStateWithLifecycle()
     val autoBackupFrequency by viewModel.autoBackupFrequency.collectAsStateWithLifecycle()
     val autoBackupMaxFiles by viewModel.autoBackupMaxFiles.collectAsStateWithLifecycle()
@@ -3150,14 +3144,6 @@ fun SettingScreen(
                         ?.replace("%3A", ":")
                         ?.replace("%2F", "/")
                         ?.removePrefix("primary:")
-                if (SHOW_BACKUP_DOWNLOADED_SETTINGS) {
-                    val backupDownloaded by viewModel.backupDownloaded.collectAsStateWithLifecycle()
-                    SettingItem(
-                        title = stringResource(Res.string.backup_downloaded),
-                        subtitle = stringResource(Res.string.backup_downloaded_description),
-                        switch = (backupDownloaded to { viewModel.setBackupDownloaded(it) }),
-                    )
-                }
                 // Auto Backup (Android only)
                 if (getPlatform() == Platform.Android) {
                     SettingItem(
@@ -4009,57 +3995,135 @@ fun SettingScreen(
                         }
                     }
                 } else if (alertState.selectOne != null) {
-                    LazyColumn(
-                        Modifier
-                            .padding(vertical = 6.dp)
-                            .heightIn(0.dp, 500.dp),
-                    ) {
-                        items(alertState.selectOne.listSelect) { item ->
-                            val onSelect = {
-                                viewModel.setAlertData(
-                                    alertState.copy(
-                                        selectOne =
-                                            alertState.selectOne.copy(
-                                                listSelect =
-                                                    alertState.selectOne.listSelect.toMutableList().map {
-                                                        if (it == item) {
-                                                            true to it.second
-                                                        } else {
-                                                            false to it.second
-                                                        }
+                    val selectIcons = alertState.selectOne.icons
+                    if (selectIcons != null && selectIcons.size == alertState.selectOne.listSelect.size) {
+                        // 带预览图的单选(应用图标选择器):两列预览卡网格,选中卡主色描边。
+                        // 不是纯文字 radio 列表——用户 2026-11-29 定案"要有预览,不要点开就是个列表"
+                        LazyColumn(
+                            Modifier
+                                .padding(vertical = 6.dp)
+                                .heightIn(0.dp, 500.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            items(alertState.selectOne.listSelect.chunked(2)) { rowItems ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    rowItems.forEach { item ->
+                                        val index = alertState.selectOne.listSelect.indexOf(item)
+                                        val onSelect = {
+                                            viewModel.setAlertData(
+                                                alertState.copy(
+                                                    selectOne =
+                                                        alertState.selectOne.copy(
+                                                            listSelect =
+                                                                alertState.selectOne.listSelect.toMutableList().map {
+                                                                    (it == item) to it.second
+                                                                },
+                                                        ),
+                                                ),
+                                            )
+                                        }
+                                        Column(
+                                            modifier =
+                                                Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .clickable { onSelect.invoke() }
+                                                    .padding(4.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                        ) {
+                                            Image(
+                                                painter = painterResource(selectIcons[index]),
+                                                contentDescription = item.second,
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .aspectRatio(1f)
+                                                        .clip(RoundedCornerShape(18.dp))
+                                                        .border(
+                                                            width = if (item.first) 2.dp else 1.dp,
+                                                            color =
+                                                                if (item.first) {
+                                                                    MaterialTheme.colorScheme.primary
+                                                                } else {
+                                                                    MaterialTheme.colorScheme.outlineVariant
+                                                                },
+                                                            shape = RoundedCornerShape(18.dp),
+                                                        ),
+                                            )
+                                            Text(
+                                                text = item.second,
+                                                style = typo().bodySmall,
+                                                maxLines = 1,
+                                                color =
+                                                    if (item.first) {
+                                                        MaterialTheme.colorScheme.primary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
                                                     },
-                                            ),
-                                    ),
-                                )
+                                                modifier = Modifier.padding(top = 6.dp),
+                                            )
+                                        }
+                                    }
+                                    // 奇数行尾补空位,卡宽保持一致
+                                    if (rowItems.size == 1) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
+                                }
                             }
-                            Row(
-                                Modifier
-                                    .padding(vertical = 4.dp)
-                                    .clickable {
-                                        onSelect.invoke()
-                                    }.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RadioButton(
-                                    selected = item.first,
-                                    onClick = {
-                                        onSelect.invoke()
-                                    },
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = item.second,
-                                    style = typo().bodyMedium,
-                                    maxLines = 1,
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .wrapContentHeight(align = Alignment.CenterVertically)
-                                            .basicMarquee(
-                                                iterations = Int.MAX_VALUE,
-                                                animationMode = MarqueeAnimationMode.Immediately,
-                                            ).focusable(),
-                                )
+                        }
+                    } else {
+                        LazyColumn(
+                            Modifier
+                                .padding(vertical = 6.dp)
+                                .heightIn(0.dp, 500.dp),
+                        ) {
+                            items(alertState.selectOne.listSelect) { item ->
+                                val onSelect = {
+                                    viewModel.setAlertData(
+                                        alertState.copy(
+                                            selectOne =
+                                                alertState.selectOne.copy(
+                                                    listSelect =
+                                                        alertState.selectOne.listSelect.toMutableList().map {
+                                                            if (it == item) {
+                                                                true to it.second
+                                                            } else {
+                                                                false to it.second
+                                                            }
+                                                        },
+                                                ),
+                                        ),
+                                    )
+                                }
+                                Row(
+                                    Modifier
+                                        .padding(vertical = 4.dp)
+                                        .clickable {
+                                            onSelect.invoke()
+                                        }.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    RadioButton(
+                                        selected = item.first,
+                                        onClick = {
+                                            onSelect.invoke()
+                                        },
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = item.second,
+                                        style = typo().bodyMedium,
+                                        maxLines = 1,
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .wrapContentHeight(align = Alignment.CenterVertically)
+                                                .basicMarquee(
+                                                    iterations = Int.MAX_VALUE,
+                                                    animationMode = MarqueeAnimationMode.Immediately,
+                                                ).focusable(),
+                                    )
+                                }
                             }
                         }
                     }

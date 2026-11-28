@@ -363,7 +363,6 @@ operator fun File.div(child: String): File = File(this, child)
 actual suspend fun backupNative(
     commonRepository: CommonRepository,
     uri: Uri,
-    backupDownloaded: Boolean,
 ) {
     val application: Context = getKoin().get()
     application.applicationContext.contentResolver.openOutputStream(uri.toAndroidUri())?.use {
@@ -381,20 +380,6 @@ actual suspend fun backupNative(
             FileInputStream(commonRepository.getDatabasePath()).use { inputStream ->
                 outputStream.putNextEntry(ZipEntry(DB_NAME))
                 inputStream.copyTo(outputStream)
-            }
-            if (backupDownloaded) {
-                (application.getDatabasePath(EXOPLAYER_DB_NAME))
-                    .inputStream()
-                    .buffered()
-                    .use { inputStream ->
-                        outputStream.putNextEntry(ZipEntry(EXOPLAYER_DB_NAME))
-                        inputStream.copyTo(outputStream)
-                    }
-                // Backup download folder
-                val downloadFolder = application.filesDir / DOWNLOAD_EXOPLAYER_FOLDER
-                Logger.d("BackupRestore", "=== BACKUP: Download folder contents BEFORE backup ===")
-                debugFolderContents(downloadFolder)
-                backupFolder(downloadFolder, DOWNLOAD_EXOPLAYER_FOLDER, outputStream)
             }
         }
     }

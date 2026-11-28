@@ -96,7 +96,6 @@ actual suspend fun restoreNative(
 actual suspend fun backupNative(
     commonRepository: CommonRepository,
     uri: Uri,
-    backupDownloaded: Boolean,
 ) {
     FileOutputStream(File(uri.toString())).use {
         it.buffered().zipOutputStream().use { outputStream ->
