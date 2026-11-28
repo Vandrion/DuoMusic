@@ -446,7 +446,8 @@ private fun SectionHeader(
     )
 }
 
-/** 歌单 tile(自建/收藏两分区共用):长按三分支——收藏=取消收藏,自建非红心=删除,红心=无 */
+/** 歌单 tile(自建/收藏两分区共用,横滑货架 160dp 方卡):长按三分支——收藏=取消收藏,
+ *  自建非红心=删除,红心=无 */
 @Composable
 private fun NeteasePlaylistTile(
     playlist: PlaylistEntity,
@@ -468,7 +469,8 @@ private fun NeteasePlaylistTile(
                 playlist.id != likedPlaylistId -> onDelete
                 else -> null
             },
-        fillMaxWidth = true,
+        // 横滑货架固定 160dp 方卡(fillMaxWidth=true 会撑满 LazyRow 整屏宽)
+        fillMaxWidth = false,
     )
 }
 

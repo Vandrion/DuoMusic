@@ -2,6 +2,7 @@ package com.maxrave.simpmusic.ui.screen.library
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,7 +52,9 @@ internal fun CreatePlaylistTile(onClick: () -> Unit) {
     Column(
         modifier =
             Modifier
-                .fillMaxWidth()
+                // 固定 160dp 方卡足迹:横滑货架里 fillMaxWidth 会撑满整屏宽
+                // (与 HomeItemContentPlaylist(fillMaxWidth=false) 同 160dp,两分区共用)
+                .width(160.dp)
                 .wrapContentHeight()
                 .clip(RoundedCornerShape(10.dp))
                 .clickable(onClick = onClick),
