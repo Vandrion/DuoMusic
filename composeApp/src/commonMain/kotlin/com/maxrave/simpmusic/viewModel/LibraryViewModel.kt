@@ -424,7 +424,11 @@ class LibraryViewModel(
 
     /** LM/SE 封面扇并行各拉各的,失败静默(null=UI 回落马赛克单封);browse 首屏整页,取前三即止 */
     fun refreshYouTubeSystemCovers() {
-        viewModelScope.launch { _ytLikedCovers.value = ytSystemPlaylistCovers("LM") }
+        // LM:browse(服务端真值)失败回落本地 liked 镜像——低信任出口 IP 下 LM browse 会给
+        // "空 shelf+尚未保存任何内容"空态(header 却写真实曲目数),镜像行是唯一可靠歌曲封面源
+        viewModelScope.launch {
+            _ytLikedCovers.value = ytSystemPlaylistCovers("LM") ?: ytLikedMirrorCovers()
+        }
         viewModelScope.launch { _ytWatchLaterCovers.value = ytSystemPlaylistCovers("SE") }
     }
 
@@ -440,6 +444,19 @@ class LibraryViewModel(
                 .orEmpty()
                 .take(3)
                 .mapNotNull { it.thumbnails?.lastOrNull()?.url }
+                .takeIf { it.isNotEmpty() }
+        }.getOrNull()
+
+    /** LM 卡本地镜像回落:liked 镜像里 YT 歌(纯数字 id=网易)按最近收藏取前三封面 */
+    private suspend fun ytLikedMirrorCovers(): List<String>? =
+        runCatching {
+            songRepository
+                .getLikedSongs()
+                .first()
+                .filter { it.videoId.toLongOrNull() == null }
+                .sortedByDescending { it.favoriteAt }
+                .take(3)
+                .mapNotNull { it.thumbnails }
                 .takeIf { it.isNotEmpty() }
         }.getOrNull()
 
