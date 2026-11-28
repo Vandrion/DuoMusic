@@ -37,8 +37,6 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.maxrave.domain.data.model.library.LibraryCollectionPreview
 import com.maxrave.domain.data.model.library.LibraryOverview
-import com.maxrave.simpmusic.Platform
-import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.taste.libraryCardColor
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
@@ -48,8 +46,6 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.cached
-import simpmusic.composeapp.generated.resources.downloaded
 import simpmusic.composeapp.generated.resources.favorite
 import simpmusic.composeapp.generated.resources.followed
 import simpmusic.composeapp.generated.resources.library_artist_count
@@ -61,18 +57,17 @@ import simpmusic.composeapp.generated.resources.replay_mix_subtitle
 
 /**
  * The collections at the top of the Your library tab: Favorite as the wide card, Replay Mix as a
- * second one under it while local tracking is on ([showReplayMix]), then Followed, Most played and
- * Downloaded — and on Android, Cached, which turns the row of three into a 2×2
- * grid (Desktop keeps no song cache). Each card fans out the artwork of its newest items; with
+ * second one under it while local tracking is on ([showReplayMix]), then Followed and Most played.
+ * fork:已下载/已缓存卡不渲染——下载管理是独立 chip 页(用户 2026-11-28 定案),本地缓存无独立入口。
+ * Each card fans out the artwork of its newest items; with
  * nothing in it yet the fan is a set of empty dashed sleeves, so a new user sees the same shapes
- * waiting to be filled rather than a blank card. [overview], [cached] and [replayMix] are null until
+ * waiting to be filled rather than a blank card. [overview] and [replayMix] are null until
  * their first read lands, and the cards then draw their titles alone.
  */
 @Composable
 fun LibraryTilingBox(
     navController: NavController,
     overview: LibraryOverview?,
-    cached: LibraryCollectionPreview?,
     replayMix: LibraryCollectionPreview? = null,
     showReplayMix: Boolean = false,
 ) {
@@ -100,23 +95,13 @@ fun LibraryTilingBox(
             modifier = modifier,
         ) { open(LibraryDynamicPlaylistType.MostPlayed) }
     }
-    val downloadedCard: @Composable (Modifier) -> Unit = { modifier ->
-        CollectionCard(
-            title = Res.string.downloaded,
-            preview = overview?.downloaded,
-            countText = overview?.downloaded?.count?.let { pluralStringResource(Res.plurals.liked_songs_count, it, it) },
-            round = false,
-            container = container,
-            modifier = modifier,
-        ) { open(LibraryDynamicPlaylistType.Downloaded) }
-    }
     Column(
         modifier = Modifier.fillMaxWidth().padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         val favorite = overview?.favorite
         WideCard(
-            title = Res.string.favorite,
+            title = stringResource(Res.string.favorite),
             subtitle =
                 favorite?.let {
                     if (it.count == 0) {
@@ -130,41 +115,22 @@ fun LibraryTilingBox(
         ) { open(LibraryDynamicPlaylistType.Favorite) }
         if (showReplayMix) {
             WideCard(
-                title = Res.string.replay_mix,
+                title = stringResource(Res.string.replay_mix),
                 subtitle = replayMix?.let { stringResource(Res.string.replay_mix_subtitle) },
                 preview = replayMix,
                 container = container,
             ) { open(LibraryDynamicPlaylistType.ReplayMix) }
         }
-        if (getPlatform() == Platform.Android) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                followedCard(Modifier.weight(1f))
-                mostPlayedCard(Modifier.weight(1f))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                downloadedCard(Modifier.weight(1f))
-                CollectionCard(
-                    title = Res.string.cached,
-                    preview = cached,
-                    countText = cached?.count?.let { pluralStringResource(Res.plurals.liked_songs_count, it, it) },
-                    round = false,
-                    container = container,
-                    modifier = Modifier.weight(1f),
-                ) { open(LibraryDynamicPlaylistType.Cached) }
-            }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                followedCard(Modifier.weight(1f))
-                mostPlayedCard(Modifier.weight(1f))
-                downloadedCard(Modifier.weight(1f))
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            followedCard(Modifier.weight(1f))
+            mostPlayedCard(Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun WideCard(
-    title: StringResource,
+internal fun WideCard(
+    title: String,
     subtitle: String?,
     preview: LibraryCollectionPreview?,
     container: Color,
@@ -182,7 +148,7 @@ private fun WideCard(
         ) {
             Column(Modifier.weight(1f).padding(end = 14.dp)) {
                 Text(
-                    text = stringResource(title),
+                    text = title,
                     style = typo().titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -212,7 +178,7 @@ private fun WideCard(
 }
 
 @Composable
-private fun CollectionCard(
+internal fun CollectionCard(
     title: StringResource,
     preview: LibraryCollectionPreview?,
     countText: String?,
@@ -269,7 +235,7 @@ private fun CollectionCard(
  * sleeve; null (not loaded yet) draws nothing, so a library that has items never flashes as empty.
  */
 @Composable
-private fun SleeveFan(
+internal fun SleeveFan(
     thumbnails: List<String>?,
     slots: Int,
     sleeve: Dp,

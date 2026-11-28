@@ -228,12 +228,6 @@ fun LibraryScreen(
     // Wrapped chip 已隐藏但 localTrackingEnabled 仍被 Replay Mix 卡的刷新节奏使用
     val localTrackingEnabled by viewModel.localTrackingEnabled.collectAsStateWithLifecycle(initialValue = false)
     val libraryOverview by viewModel.libraryOverview.collectAsStateWithLifecycle()
-    val cachedPreview by viewModel.cachedPreview.collectAsStateWithLifecycle()
-    // The player cache is no table to observe, so the Cached card is read again each time the
-    // screen is shown — coming back from the list after removing a song included.
-    if (getPlatform() == Platform.Android) {
-        LaunchedEffect(Unit) { viewModel.refreshCachedPreview() }
-    }
     val replayMixPreview by viewModel.replayMixPreview.collectAsStateWithLifecycle()
     LaunchedEffect(localTrackingEnabled) {
         if (localTrackingEnabled) viewModel.refreshReplayMixPreview()
@@ -529,7 +523,6 @@ fun LibraryScreen(
                         LibraryTilingBox(
                             navController = navController,
                             overview = libraryOverview,
-                            cached = cachedPreview,
                             replayMix = replayMixPreview,
                             showReplayMix = localTrackingEnabled,
                         )
@@ -557,17 +550,9 @@ fun LibraryScreen(
                     subscribedMv = subscribedMvSummary,
                     cloudDiskEntry = cloudDiskEntry,
                     onScrolling = tabScrolling,
-                    topCards = {
-                        // 网易同步(用户定案"YTM 的 UI 改动网易要同步"):同一组卡跨源渲染,
-                        // 数据读本地库表——红心/关注/最常听含网易来源的行
-                        LibraryTilingBox(
-                            navController = navController,
-                            overview = libraryOverview,
-                            cached = null,
-                            replayMix = replayMixPreview,
-                            showReplayMix = localTrackingEnabled,
-                        )
-                    },
+                    // 新卡片风格(2026-11-28 重构):红心歌单/云盘卡在 tab 内,Replay Mix 传参进来
+                    replayMixPreview = replayMixPreview,
+                    showReplayMix = localTrackingEnabled,
                 )
             }
 
@@ -1023,7 +1008,6 @@ private fun LibrarySectionHeader(
         LibraryTilingBox(
             navController = navController,
             overview = null,
-            cached = null,
         )
         Text(
             text = title,

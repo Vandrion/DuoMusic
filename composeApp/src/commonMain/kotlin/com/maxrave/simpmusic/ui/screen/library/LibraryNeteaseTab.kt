@@ -1,6 +1,13 @@
 package com.maxrave.simpmusic.ui.screen.library
 
 import androidx.compose.foundation.Image
+import com.maxrave.domain.data.model.library.LibraryCollectionPreview
+import com.maxrave.simpmusic.ui.component.WideCard
+import com.maxrave.simpmusic.ui.component.taste.libraryCardColor
+import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
+import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
+import simpmusic.composeapp.generated.resources.replay_mix
+import simpmusic.composeapp.generated.resources.replay_mix_subtitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -120,8 +127,10 @@ internal fun LibraryNeteaseTab(
     /** 云盘入口封面(第一首歌);null=空云盘/未拉到(云朵兜底) */
     cloudDiskEntry: Pair<String?, Int>? = null,
     onScrolling: (onTop: Boolean) -> Unit = {},
-    // 上游 2.7.0 收藏预览卡+Replay Mix 卡(网易同步:overview/replayMix 读本地库表,跨源通用)
-    topCards: (@Composable () -> Unit)? = null,
+    // 上游 2.7.0 新卡片风格(2026-11-28 用户定案重构):Replay Mix 卡读本地收听流水;
+    // 红心歌单/云盘行升级为同款 WideCard。已下载/已缓存卡不做——下载管理是独立 chip 页
+    replayMixPreview: LibraryCollectionPreview? = null,
+    showReplayMix: Boolean = false,
 ) {
     // 长按目标:待确认取消收藏/删除的歌单/专辑(均为写操作,弹窗确认;删除不可逆,文案更强)
     var unsubscribePlaylistTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
@@ -215,29 +224,53 @@ internal fun LibraryNeteaseTab(
                     contentPadding = gridContentPadding,
                     state = state,
                 ) {
-                    // 收藏预览卡+Replay Mix 卡(网易同步:overview/replayMix 读本地库表,跨源通用)
-                    if (topCards != null) {
-                        item(key = "top_cards", span = { GridItemSpan(maxLineSpan) }) { topCards() }
-                    }
-
-                    // 云盘入口(2026-10-09 二轮:红心行上方,云朵封面),点击进云盘伪歌单页
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "netease_cloud_disk_row") {
-                        CloudDiskRow(
-                            coverUrl = cloudDiskEntry?.first,
-                            trackCount = cloudDiskEntry?.second,
-                            onClick = {
-                                navController.navigate(PlaylistDestination(NETEASE_CLOUD_DISK_PLAYLIST_ID))
-                            },
-                        )
-                    }
-                    if (heartPlaylist != null) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "netease_heart_row") {
-                            HeartPlaylistRow(
-                                playlist = heartPlaylist,
-                                onClick = {
+                    // 新卡片风格顶区(2026-11-28 重构):红心歌单 hero → Replay Mix → 云盘,
+                    // 同款 WideCard 视觉(封面扇+计数),替代旧满行行卡
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "netease_top_cards") {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (heartPlaylist != null) {
+                                WideCard(
+                                    title = heartPlaylist.title,
+                                    subtitle =
+                                        stringResource(Res.string.track_count_short, heartPlaylist.trackCount.toString()),
+                                    preview =
+                                        LibraryCollectionPreview(
+                                            heartPlaylist.trackCount,
+                                            listOfNotNull(heartPlaylist.thumbnails),
+                                        ),
+                                    container = libraryCardColor(),
+                                ) {
                                     navController.navigate(PlaylistDestination(heartPlaylist.id))
-                                },
-                            )
+                                }
+                            }
+                            if (showReplayMix) {
+                                WideCard(
+                                    title = stringResource(Res.string.replay_mix),
+                                    subtitle = replayMixPreview?.let { stringResource(Res.string.replay_mix_subtitle) },
+                                    preview = replayMixPreview,
+                                    container = libraryCardColor(),
+                                ) {
+                                    navController.navigate(
+                                        LibraryDynamicPlaylistDestination(
+                                            type = LibraryDynamicPlaylistType.ReplayMix.toStringParams(),
+                                        ),
+                                    )
+                                }
+                            }
+                            WideCard(
+                                title = stringResource(Res.string.cloud_disk),
+                                subtitle =
+                                    cloudDiskEntry?.second?.let { stringResource(Res.string.track_count_short, it.toString()) }
+                                        ?: stringResource(Res.string.cloud_disk_entry_hint),
+                                preview =
+                                    LibraryCollectionPreview(
+                                        cloudDiskEntry?.second ?: 0,
+                                        listOfNotNull(cloudDiskEntry?.first),
+                                    ),
+                                container = libraryCardColor(),
+                            ) {
+                                navController.navigate(PlaylistDestination(NETEASE_CLOUD_DISK_PLAYLIST_ID))
+                            }
                         }
                     }
                     // 收藏的 MV(用户 2026-10-07 定案):红心行下,同款满行横卡,点击进 MV 列表页
@@ -469,159 +502,3 @@ private fun SubscribedMvRow(
     }
 }
 
-/**
- * 云盘入口满行横卡:HeartPlaylistRow 同款视觉。封面=第一首歌的封面,其上**居中
- * 叠印白色云朵图标**(2026-10-10 用户澄清:照红心歌单做法把图标印在歌曲封面上,
- * 不是换蓝底牌面);空云盘/无封面退蓝底白云牌面(自带云朵,不再叠印)。
- * 副标题=云盘曲目数(拉到时"N 首",没拉到退固定引导文案)。
- */
-@Composable
-private fun CloudDiskRow(
-    coverUrl: String?,
-    trackCount: Int?,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(112.dp)
-                    .aspectRatio(1f)
-                    .clip(ArtworkShape),
-        ) {
-            // 兜底=业内通用中性底+半透明图标(2026-10-10 用户:蓝色手绘太丑):
-            // surfaceVariant 底+低透明 Cloud 图标,浅/深主题各自得体(Spotify 灰底
-            // 音符同思路);垫在最底层,真封面盖上,加载中/失败自然透出
-            Box(
-                modifier =
-                    Modifier
-                        .matchParentSize()
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-            )
-            Icon(
-                imageVector = SimpIcons.Cloud,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                modifier =
-                    Modifier
-                        .align(Alignment.Center)
-                        .size(40.dp),
-            )
-            if (coverUrl != null) {
-                AsyncImage(
-                    model =
-                        ImageRequest
-                            .Builder(LocalPlatformContext.current)
-                            .data(coverUrl)
-                            .diskCachePolicy(CachePolicy.ENABLED)
-                            .diskCacheKey(coverUrl)
-                            .crossfade(550)
-                            .build(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.matchParentSize(),
-                )
-            }
-            // 云朵印章:仅真有歌曲封面时叠印(兜底 tile 已有图标,叠了变双云)。
-            // 尺寸(2026-10-10 用户两轮:先对齐心形高 35dp,再"大一些"→63x42dp
-            // ≈封面的 56%x37%,cloud 字形 1.5:1;alpha 0.7 半透明)
-            if (coverUrl != null) {
-                Icon(
-                    imageVector = SimpIcons.Cloud,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.7f),
-                    modifier =
-                        Modifier
-                            .align(Alignment.Center)
-                            .size(width = 63.dp, height = 42.dp),
-                )
-            }
-        }
-        Column(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp),
-        ) {
-            Text(
-                text = stringResource(Res.string.cloud_disk),
-                style = typo().titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text =
-                    trackCount?.let { stringResource(Res.string.track_count_short, it.toString()) }
-                        ?: stringResource(Res.string.cloud_disk_entry_hint),
-                style = typo().bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-/**
- * 红心歌单满行横卡(用户 2026-09-20 定案"单独在一行"):封面 + 标题 + 曲目数。
- * 播放页红心按钮/红心电台与此同一份数据;点击进红心歌单详情页。
- */
-@Composable
-private fun HeartPlaylistRow(
-    playlist: PlaylistEntity,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AsyncImage(
-            model =
-                ImageRequest
-                    .Builder(LocalPlatformContext.current)
-                    .data(playlist.thumbnails)
-                    .diskCachePolicy(CachePolicy.ENABLED)
-                    .diskCacheKey(playlist.thumbnails)
-                    .crossfade(550)
-                    .build(),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier =
-                Modifier
-                    .size(112.dp)
-                    .aspectRatio(1f)
-                    .clip(ArtworkShape),
-        )
-        Column(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp),
-        ) {
-            Text(
-                text = playlist.title,
-                style = typo().titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = stringResource(Res.string.track_count_short, playlist.trackCount.toString()),
-                style = typo().bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
-    }
-}
