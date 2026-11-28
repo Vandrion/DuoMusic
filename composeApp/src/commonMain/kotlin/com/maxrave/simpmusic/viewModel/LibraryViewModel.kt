@@ -294,7 +294,7 @@ class LibraryViewModel(
         viewModelScope.launch {
             sharedViewModel.likeChangeEvent.collect { ev ->
                 if (ev.videoId.startsWith(NETEASE_MV_MEDIA_ID_PREFIX) && _subscribedMvSummary.value != null) {
-                    _subscribedMvSummary.value = neteaseRepository.getMvSublistSummary() ?: (0 to emptyList())
+                    _subscribedMvSummary.value = neteaseRepository.getMvSublistSummary() ?: Pair(0, emptyList<String>())
                 }
             }
         }
@@ -590,7 +590,7 @@ class LibraryViewModel(
                 // 收藏的 MV 概要:入口常驻(2026-10-08 用户反馈 count=0 藏行不可发现)——
                 // 空集/失败都回 (0,null),空态由列表页自己表达
                 launch {
-                    _subscribedMvSummary.value = neteaseRepository.getMvSublistSummary() ?: (0 to emptyList())
+                    _subscribedMvSummary.value = neteaseRepository.getMvSublistSummary() ?: Pair(0, emptyList<String>())
                 }
                 // 云盘入口信息(limit=1 轻拉):第一首歌封面+曲目数;失败保持旧值
                 launch {
