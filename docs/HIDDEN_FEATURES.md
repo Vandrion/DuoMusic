@@ -1,6 +1,6 @@
 # 隐藏 / 下线功能清单（fork 相对上游的 UI 收缩）
 
-> 盘点日期：2026-09-20。本 fork 在网易源适配过程中，出于"不需要 / 未完成 / 语义已变"的原因，
+> 盘点日期：2026-09-20；**2026-11-28 全面复核订正**（cached tab 已恢复常显/应用图标临时恢复预览态/neteaseAutoSwitch 与 keep_service_alive 销账/相似歌曲字符串已启用）。本 fork 在网易源适配过程中，出于"不需要 / 未完成 / 语义已变"的原因，
 > 隐藏或下线了若干上游功能入口。**区分三种处置**：
 >
 > - **隐藏（管线保留）**：UI 入口用常量门控或条件注释关掉，DataStore 键、ViewModel 状态、
@@ -19,7 +19,7 @@
 | "导入播放列表"（从 Spotify/其它 YT 客户端迁移歌单） | `SHOW_IMPORT_PLAYLIST_SETTINGS = false` | `SettingScreen.kt`（常量区；行 + 工具链接说明文本 + 文件选择 launcher 一并门控） | 2026-09-20 | 常量改 `true`。`ImportViewModel`/进度弹窗/解析管线全保留 |
 | "离线时继续展示您的 YouTube 播放列表"（`keep_your_youtube_playlist_offline`） | `SHOW_KEEP_YOUTUBE_PLAYLIST_OFFLINE = false` | `SettingScreen.kt`（常量区，紧随导入播放列表门控） | 2026-09-20 | 常量改 `true`。DataStore 键/`setKeepYouTubePlaylistOffline`/`PlaylistRepositoryImpl` 离线回读分支全保留 |
 | "主歌词提供商"设置项 | 入口删除（无门控，恢复看 TODO） | `SettingScreen.kt`（已无引用）；唯一选择处 = 播放页三点菜单，且仅 YT 歌显示（网易歌走官方专线） | 2026-09-15, 9829c5b2 | 跨源歌词供应商（QQ/酷狗…）做好后，入口放回**播放页菜单**，设置页不恢复（决策见 AGENTS.md 跨源歌词 TODO） |
-| neteaseAutoSwitch（网易灰歌自动切 YT 源） | SettingItem 注释掉 | `SettingScreen.kt:1431` 附近 | 2026-09-15（切源统一入口轮） | M9 灰歌回退实现后恢复此 SettingItem；VM 状态与 setter 均保留 |
+| neteaseAutoSwitch（网易灰歌自动切 YT 源） | **已彻底删除**（SettingItem/VM 状态/setter 全部随 M9 三档 `neteaseUnavailableAction` 取代,2026-11-28 复核代码零引用,本行销账） | 原 `SettingScreen.kt` | 2026-09-15 隐藏 → M9 落地后语义被三档取代 → 逐步删净 | 无需恢复,M9 三档"无版权歌曲"设置项是继任 |
 | "设备"分区（登录同步：扫码把登录态发到桌面端） | `SHOW_LOGIN_SYNC_SETTINGS = false` | `SettingScreen.kt`（常量区，紧随 SHOW_KEEP_YOUTUBE_PLAYLIST_OFFLINE） | 2026-09-25 | 常量改 `true`。loginSync 模块/弹窗/QrScanner/双 VM 全保留；注意同步范围只有 YT/Spotify/Discord/Lastfm，无网易 cookie |
 | 歌词罗马音弹窗长尾语言（印地/旁遮普/俄/乌/塞/保/白俄/吉尔吉斯/马其顿，共 9 项） | 弹窗选择列表精简为日/韩/中三项；副标题名单仍用全量映射 | `SettingScreen.kt` 的 `romanizationChoices` | 2026-09-25 | 列表加回对应 enum 项即可；enum/罗马音引擎/DataStore 全保留，已选长尾语言的老用户不受影响（confirm 保留未列出项） |
 | 上游开屏推广弹窗 ×3（分享歌词权限请求 1/15/45 次开启、作者博客推广 5 次、kotlin-footguns 求星 6/16/26/36/46 次） | 删除（触发链恢复 fork 原版只留 review 评分弹窗；三个 Dialog 组件文件物理删除） | `HomeScreen.kt` 的 `LaunchedEffect(openAppTime)`；组件原在 `ui/component/{ShareSavedLyricsDialog,BlogPromoDialog,FootgunsStarDialog}.kt` | 2026-09-25, 上游 v2.2.0 合并后 | 回溯上游合并提交重取三个组件文件+触发链；字符串/`SharedViewModel.shareSavedLyrics` 状态保留未动 |
@@ -49,12 +49,12 @@
 
 | 功能 | 隐藏方式 | 位置 | 时间/提交 | 恢复方法 |
 | --- | --- | --- | --- | --- |
-| 下载管理页"已缓存"标签(完整缓存未下载列表+单首移除缓存) | `SHOW_CACHED_TAB = false`(第三磁贴+tab 分支双门控) | `LibraryCollectionScreen.kt`(常量在 `DownloadedSection` 枚举上方) | 2026-10-28, 8804bd3b 落地当日用户定"用处不大"即隐藏;2026-10-31 曾随 3.10.3 短暂恢复,用户复核后同日撤回 | 常量改 `true`。VM 的 `cachedSongs`/`refreshCachedSongs`/`removeCachedSong`、`loadCachedSongs` 取数、`DownloadCached` 磁贴状态、`CachedSongRow`/确认弹窗、`remove_from_cache`/`cached_empty_hint` 字符串全保留;全量清除仍在 设置→存储"清除播放器缓存";桌面端缓存 repo 空实现恒空态属预期 |
+| 下载管理页"已缓存"标签(完整缓存未下载列表+单首移除缓存) | **已恢复常显**:`SHOW_CACHED_TAB = true` | `LibraryCollectionScreen.kt`(常量在 `DownloadedSection` 枚举上方) | 2026-10-28, 8804bd3b 落地当日用户定"用处不大"即隐藏;2026-10-31 上午曾随 3.10.3 恢复又撤回(741cba35);**同日 13:18 f076b1ea 重做版(两行等大磁贴/播放/随机/搜索/多选移除)落地时设回 true,此后常显**——2026-11-28 订正本行 | 恢复方法已不需要(在显);要再隐藏改回 `false` 即可,数据链(`LibraryDynamicPlaylistViewModel.cachedSongs`/`loadCachedSongs`)活着 |
 
 
 | 功能 | 处置 | 位置 | 说明 |
 | --- | --- | --- | --- |
-| 详情卡"相似歌曲"入口 | 删除（字符串 `similar_songs` 保留备用） | 原 NowPlaying 详情卡数据行 | 因 YTM 描述卡无此元素、破坏双源一致性（2026-09-15）。电台功能仍从三点菜单"收听电台"进入；将来做独立相似歌曲页（复用歌单页布局），不回详情卡 |
+| 详情卡"相似歌曲"入口 | 删除（**字符串 `similar_songs` 已被 2026-09-25 独立相似歌曲页启用,不再是死键**） | 原 NowPlaying 详情卡数据行；现独立页 = `SimilarSongsScreen`(三点菜单"相似歌曲"行,仅网易歌) | 因 YTM 描述卡无此元素、破坏双源一致性（2026-09-15）；独立页 2026-09-25 落地 | 已终态:详情卡不回,独立页即正式形态 |
 | "添加到歌单"弹窗的本地歌单分区 | 隐藏（`SHOW_LOCAL_PLAYLIST_SECTION = false`，`ModalBottomSheet.kt`） | 三点菜单→添加到歌单 | 2026-09-20 用户定：只留云端歌单（按歌曲来源互斥），列表顶部新增"新建歌单"行直接建云端歌单（网易=隐私歌单+塞歌，YT=建单接口原生带初始曲目，`PlaylistRepository.createYouTubePlaylistWithTracks`）。恢复改 true |
 | 网易艺人页 Popular"更多"按钮 | 隐藏（browseId 置 null） | `core` NeteaseRepository songs 映射 | 4e8752c3（2026-09-17）：top-50 一次给全，本就无更多页 |
 | 网易歌"加到歌单"弹窗的 YouTube 分区 | 按源隐藏 | `ModalBottomSheet.kt`（`visibleYouTubePlaylists` 对网易歌置空） | d1e076e0（2026-09-14） |
@@ -82,7 +82,7 @@
 - "Slowed + Reverb"一键预设——绕过播放页 speed/pitch 锁被要求移除（见 CLAUDE.md 音效节）。
 - 设置项"保持服务活动状态"（`keep_service_alive`）——**死开关**：只写 DataStore、全仓无任何消费者
   （播放服务是标准 Media3 前台服务，行为不受它影响），2026-09-23 用户定案删除。
-  UI 行/VM 状态/setter/五语言 strings 已删；DataStore 键按惯例留无消费（core 未动）。
+  UI 行/VM 状态/setter/五语言 strings 已删；**2026-11-28 复核:core 侧 DataStore 键亦已无残留,本项销账**。
 
 ## 维护规则
 
@@ -91,4 +91,4 @@
 2. 恢复某项时，同步删除本表对应行或在"现状"里更新。
 3. CLAUDE.md 的 Auto-Update Rule 照常适用；本表是其"UI 收缩"维度的明细账。
 
-| 上游 2.7.0 自选应用图标（Liquid Glass/Old-school/Minimalism 亮暗/Pixel 五款） | SettingScreen 整块删除 + expect/actual AppIcon 代码保留 | `SettingScreen.kt`（user_interface 组内,占位注释处）；组件侧 `expect/AppIcon.kt` + android/jvm actual | 2026-11-28 v2.7.0 合并：五款图标素材全是 SimpMusic 品牌,DuoMusic 品牌版未制作 | 素材齐备后从 upstream/dev SettingScreen 同段（appIconOptions Triple 列表+SettingItem）恢复,预览图 composeResources/drawable/app_icon_option_*.png 换 DuoMusic 版 |
+| 上游 2.7.0 自选应用图标（Liquid Glass/Old-school/Minimalism 亮暗/Pixel 五款） | **当前=临时恢复预览态**（2026-11-28 用户要求"打开看看",SettingScreen 1063-1100 在显） | `SettingScreen.kt` user_interface 组；组件侧 `expect/AppIcon.kt` + android/jvm actual | 2026-11-28 v2.7.0 合并时整块删除 → 同日用户要求预览临时恢复 | **去留待用户评估**:五款素材全是 SimpMusic 品牌,DuoMusic 品牌版未制作——定"收"则删 SettingScreen 块（expect/actual 代码可留可删）,定"留"则需换 DuoMusic 素材 |
