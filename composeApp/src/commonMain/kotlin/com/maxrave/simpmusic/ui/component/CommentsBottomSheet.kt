@@ -73,6 +73,7 @@ import coil3.compose.AsyncImage
 import com.maxrave.domain.data.model.comments.CommentLikeState
 import com.maxrave.domain.data.model.comments.YouTubeComment
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
+import com.maxrave.simpmusic.ui.component.SheetSurface
 import com.maxrave.simpmusic.ui.icon.CheckCircle
 import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.Send
@@ -178,10 +179,10 @@ fun CommentsBottomSheet(
                     .fillMaxSize()
                     .padding(top = with(localDensity) { WindowInsets.statusBars.getTop(localDensity).toDp() }),
         ) {
-            Card(
+            // 上游 2.7.0 玻璃壳(铺满型):半开档保持玻璃,拉满渐变实心锚屏
+            SheetSurface(
+                sheetState = sheetState,
                 modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
-                colors = CardDefaults.cardColors().copy(containerColor = colors.container),
             ) {
                 Box(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize()) {

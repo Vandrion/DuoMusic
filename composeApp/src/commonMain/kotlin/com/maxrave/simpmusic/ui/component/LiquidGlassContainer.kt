@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -17,6 +18,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.lerp
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import com.kyant.backdrop.backdrops.rememberBackdrop as rememberDrawnBackdrop
+import com.maxrave.simpmusic.expect.ui.LocalAppWindowHeight
+import com.maxrave.simpmusic.expect.ui.LocalAppBackdrop
+import com.maxrave.simpmusic.expect.ui.rememberDisplayCornerRadius
+import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
+import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
+import com.maxrave.simpmusic.ui.theme.LocalSheetOverDarkScreen
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -447,24 +465,122 @@ private suspend inline fun AwaitPointerEventScope.awaitDragOrUp(pointerId: Point
 
 
 /**
- * fork 2.7.0 合并适配:上游液态玻璃 SheetSurface 的非玻璃路径。玻璃路径(依赖
- * LocalAppBackdrop 录制层)本轮未引入,恒走 Card 实体渲染;内容仍在 [SheetTheme] 内,
- * 深色页面上的弹层跟随应用主题。玻璃化后续单独适配时替换本实现即可,调用点不动。
+ * The shell every floating action sheet sits on (上游 2.7.0 原版移植,玻璃化完善轮).
+ *
+ * With liquid glass on it follows Apple's sheet: a partial-height one is "inset by default with a
+ * Liquid Glass background", its corners nesting in the curved corners of the display, and "when
+ * transitioning to a full height sheet, the glass background gradually transitions, becoming opaque
+ * and anchoring to the edge of the screen" (WWDC25, Build a SwiftUI app with the new design). The
+ * glass itself is iOS 27's (WWDC26): it diffuses busy content
+ * more, has a darkened edge and a brighter rim. The scrim behind the sheet stays, as Apple pairs
+ * glass with a dimming layer for a modal task. With glass off, or where no screen provides
+ * [LocalAppBackdrop], it is the flat card the sheet always had.
+ *
+ * Its content runs in [SheetTheme], so a sheet follows the app theme even over a forced-dark screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SheetSurface(
+    // Only for a sheet that fills the window and can rest half open (Comments, Add lyrics): its
+    // offset tells half open, where it stays glass, from fully open.
     sheetState: SheetState? = null,
+    // The sizing the sheet's card had before; the glass adds its inset outside it.
     modifier: Modifier = Modifier.fillMaxWidth().wrapContentHeight(),
+    // Unspecified: the sheet colour of the app theme, resolved inside SheetTheme.
     containerColor: Color = Color.Unspecified,
+    // The card's shape with glass off; the glass shape follows the display instead.
     flatShape: Shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) = SheetTheme {
     val color = containerColor.takeOrElse { rememberSurfaceDarkColors().container }
+    val backdrop = LocalAppBackdrop.current
+    if (!LocalLiquidGlassEnabled.current || backdrop == null) {
+        Card(
+            modifier = modifier,
+            shape = flatShape,
+            colors = CardDefaults.cardColors().copy(containerColor = color),
+            content = content,
+        )
+        return@SheetTheme
+    }
+    // The glass is tinted like the sheet's colours: white over a light theme, black over a dark one.
+    val darkGlass = LocalIsDarkTheme.current
+    // A light sheet over a forced-dark screen samples a near-black page; at the usual tint it came out
+    // mid grey (#726d6e, secondary text at 1.8:1). This tint lifts it to #c6c4c4 (5.4:1).
+    val lightOverDark = !darkGlass && LocalSheetOverDarkScreen.current
+    // What sits behind the sheet on screen is the page under the sheet's dimming layer, so the glass
+    // samples that: the recorded page with the same scrim drawn over it. Sampling the bare page made
+    // the sheet glow brighter than everything around it.
+    val dimmedBackdrop =
+        rememberDrawnBackdrop(backdrop) { drawPage ->
+            drawPage()
+            drawRect(SheetScrim)
+        }
+    // 0 while the sheet floats, 1 once it fills the window, judged by the sheet's own measured height
+    // against the app window's.
+    val density = LocalDensity.current
+    val statusBarPx = WindowInsets.statusBars.getTop(density)
+    val rampPx = with(density) { SheetFullHeightRamp.toPx() }
+    val windowHeightPx = LocalAppWindowHeight.current.takeIf { it > 0 } ?: LocalWindowInfo.current.containerSize.height
+    var cardHeightPx by remember { mutableIntStateOf(0) }
+    val fullHeight by remember(sheetState, statusBarPx, rampPx, windowHeightPx) {
+        derivedStateOf {
+            if (cardHeightPx == 0) return@derivedStateOf 0f
+            val byHeight = (1f - ((windowHeightPx - statusBarPx) - cardHeightPx) / rampPx).coerceIn(0f, 1f)
+            if (sheetState == null) return@derivedStateOf byHeight
+            val top = runCatching { sheetState.requireOffset() }.getOrNull() ?: return@derivedStateOf 0f
+            minOf(byHeight, (1f - (top - statusBarPx) / rampPx).coerceIn(0f, 1f))
+        }
+    }
+    // Concentric with the screen: the display's corner minus the inset, so both corners share a centre.
+    val radius = (rememberDisplayCornerRadius() ?: SheetFallbackDisplayCorner) - SheetInset
+    val inset = lerp(SheetInset, 0.dp, fullHeight)
+    val bottomRadius = lerp(radius, 0.dp, fullHeight)
+    val shape =
+        RoundedCornerShape(
+            topStart = radius,
+            topEnd = radius,
+            bottomStart = bottomRadius,
+            bottomEnd = bottomRadius,
+        )
     Card(
-        modifier = modifier,
-        shape = flatShape,
-        colors = CardDefaults.cardColors().copy(containerColor = color),
+        modifier =
+            Modifier
+                .padding(start = inset, end = inset, bottom = inset)
+                .then(modifier)
+                // Measured inside the inset, so the reading does not move as the inset does.
+                .onSizeChanged { cardHeightPx = it.height }
+                .drawInteractiveGlass(
+                    isDark = darkGlass,
+                    backdrop = dimmedBackdrop,
+                    layer = null,
+                    luminance = { 0.5f },
+                    shape = shape,
+                    interaction = null,
+                    highlight = Highlight(width = 1.dp),
+                    blurScale = 3f,
+                    minScrim = if (lightOverDark) SheetLightOverDarkTint else 0.3f,
+                    maxScrim = if (lightOverDark) SheetLightOverDarkTint else 0.5f,
+                    lensHeight = 12.dp,
+                    lensAmount = 24.dp,
+                    innerShadow =
+                        InnerShadow(
+                            radius = 12.dp,
+                            offset = DpOffset.Zero,
+                            color = Color.Black.copy(alpha = if (darkGlass) 0.35f else 0.12f),
+                        ),
+                ),
+        shape = shape,
+        // The sheet's own colour fades in over the glass as it fills the window.
+        colors = CardDefaults.cardColors().copy(containerColor = color.copy(alpha = fullHeight)),
         content = content,
     )
 }
+
+private val SheetInset = 8.dp
+
+// The dimming every action sheet draws behind itself (their scrimColor).
+private val SheetScrim = Color.Black.copy(alpha = .5f)
+private val SheetFallbackDisplayCorner = 40.dp
+private val SheetFullHeightRamp = 56.dp
+private const val SheetLightOverDarkTint = 0.75f

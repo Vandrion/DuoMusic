@@ -1059,6 +1059,58 @@ fun SettingScreen(
                                 )
                             },
                         )
+                        // Android only: the launcher entry is an activity-alias the app switches, and
+                        // Desktop keeps its packaged icon, so there currentAppIcon() is null and the row is gone.
+                        // (2026-11-28 用户要求恢复预览:五款素材仍是 SimpMusic 品牌,观感评估后再定夺去留)
+                        val appIcon = remember { currentAppIcon() }
+                        appIcon?.let { current ->
+                            val appIconOptions =
+                                listOf(
+                                    Triple(AppIconStyle.LIQUID_GLASS, stringResource(Res.string.app_icon_liquid_glass), Res.drawable.app_icon_option_liquid_glass),
+                                    Triple(AppIconStyle.OLD_SCHOOL, stringResource(Res.string.app_icon_old_school), Res.drawable.app_icon_option_old_school),
+                                    Triple(AppIconStyle.MINIMALISM_LIGHT, stringResource(Res.string.app_icon_minimalism_light), Res.drawable.app_icon_option_minimalism_light),
+                                    Triple(AppIconStyle.MINIMALISM_DARK, stringResource(Res.string.app_icon_minimalism_dark), Res.drawable.app_icon_option_minimalism_dark),
+                                    Triple(AppIconStyle.PIXEL, stringResource(Res.string.app_icon_pixel), Res.drawable.app_icon_option_pixel),
+                                )
+                            SettingItem(
+                                title = stringResource(Res.string.app_icon_title),
+                                subtitle = appIconOptions.firstOrNull { it.first == current }?.second ?: "",
+                                onClick = {
+                                    viewModel.setAlertData(
+                                        SettingAlertState(
+                                            title = runBlocking { getString(Res.string.app_icon_title) },
+                                            selectOne =
+                                                SettingAlertState.SelectData(
+                                                    listSelect = appIconOptions.map { (it.first == current) to it.second },
+                                                    icons = appIconOptions.map { it.third },
+                                                ),
+                                            confirm =
+                                                runBlocking { getString(Res.string.change) } to { state ->
+                                                    val selected = state.selectOne?.getSelected()
+                                                    appIconOptions.firstOrNull { it.second == selected }?.first?.let { style ->
+                                                        if (style != current) {
+                                                            // The switch closes the app, so ask first, as a language change does.
+                                                            viewModel.setBasicAlertData(
+                                                                SettingBasicAlertState(
+                                                                    title = runBlocking { getString(Res.string.warning) },
+                                                                    message = runBlocking { getString(Res.string.app_icon_close_warning) },
+                                                                    confirm =
+                                                                        runBlocking { getString(Res.string.change) } to {
+                                                                            viewModel.setBasicAlertData(null)
+                                                                            setAppIcon(style)
+                                                                        },
+                                                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                                                ),
+                                                            )
+                                                        }
+                                                    }
+                                                },
+                                            dismiss = runBlocking { getString(Res.string.cancel) },
+                                        ),
+                                    )
+                                },
+                            )
+                        }
                     }
 
                     // Independent of BOTH style settings, and not gated on Android 12: this changes
