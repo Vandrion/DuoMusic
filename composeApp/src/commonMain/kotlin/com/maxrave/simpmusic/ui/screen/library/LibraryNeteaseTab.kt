@@ -135,7 +135,6 @@ internal fun LibraryNeteaseTab(
     replayMixPreview: LibraryCollectionPreview? = null,
     showReplayMix: Boolean = false,
     favoritePreview: LibraryCollectionPreview? = null,
-    followedPreview: LibraryCollectionPreview? = null,
 ) {
     // 长按目标:待确认取消收藏/删除的歌单/专辑(均为写操作,弹窗确认;删除不可逆,文案更强)
     var unsubscribePlaylistTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
@@ -290,12 +289,24 @@ internal fun LibraryNeteaseTab(
                                 ) {
                                     navController.navigate(MvListDestination)
                                 }
+                                // 已关注=云端关注列表(subscribedArtists,与原底部"已关注"
+                                // 分区同源),扇形取前 3 位艺人头像;非本地镜像
                                 CollectionCard(
                                     title = Res.string.followed,
-                                    preview = followedPreview,
+                                    preview =
+                                        if (artistList.isNotEmpty()) {
+                                            LibraryCollectionPreview(
+                                                artistList.size,
+                                                artistList.mapNotNull { it.thumbnails.lastOrNull()?.url },
+                                            )
+                                        } else {
+                                            null
+                                        },
                                     countText =
-                                        followedPreview?.count?.let {
-                                            pluralStringResource(Res.plurals.library_artist_count, it, it)
+                                        if (artistList.isNotEmpty()) {
+                                            pluralStringResource(Res.plurals.library_artist_count, artistList.size, artistList.size)
+                                        } else {
+                                            null
                                         },
                                     round = true,
                                     container = libraryCardColor(),
@@ -312,30 +323,24 @@ internal fun LibraryNeteaseTab(
                     }
                     // "创建的歌单"分区常驻(用户 2026-09-21 定案):固定"新建歌单"入口 tile 置顶,
                     // 无自建歌单也露出分区标题+入口。
-                    // 2026-11-28 二轮重构:歌单两分区改横滑货架(与收藏的专辑行/主页货架同款
-                    // LazyRow+160dp 方卡),纵向不再被大 tile 网格占满
+                    // 2026-11-28 三轮:自建歌单分区还原大 tile 网格(用户要求还原;
+                    // 收藏歌单/专辑保持横滑货架)
                     item(span = { GridItemSpan(maxLineSpan) }, key = "netease_created_header") {
                         SectionHeader(stringResource(Res.string.created_playlists))
                     }
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "netease_created_shelf") {
-                        LazyRow {
-                            item(key = "netease_create_playlist") {
-                                CreatePlaylistTile(onClick = { showCreatePlaylist = true })
-                            }
-                            // forEach+item:LazyListScope.items 双重载在 grid 嵌套作用域里解析歧义
-                            ownPlaylists.forEach { playlist ->
-                                item(key = "netease_pl_${playlist.id}") {
-                                    NeteasePlaylistTile(
-                                        playlist = playlist,
-                                        likedPlaylistId = likedPlaylistId,
-                                        ownPlaylistIds = ownPlaylistIds,
-                                        navController = navController,
-                                        onUnsubscribe = { unsubscribePlaylistTarget = playlist },
-                                        onDelete = { deletePlaylistTarget = playlist },
-                                    )
-                                }
-                            }
-                        }
+                    item(key = "netease_create_playlist") {
+                        CreatePlaylistTile(onClick = { showCreatePlaylist = true })
+                    }
+                    items(ownPlaylists, key = { "netease_pl_${it.id}" }) { playlist ->
+                        NeteasePlaylistTile(
+                            playlist = playlist,
+                            likedPlaylistId = likedPlaylistId,
+                            ownPlaylistIds = ownPlaylistIds,
+                            navController = navController,
+                            onUnsubscribe = { unsubscribePlaylistTarget = playlist },
+                            onDelete = { deletePlaylistTarget = playlist },
+                            fillMaxWidth = true,
+                        )
                     }
 
                     if (collectedPlaylists.isNotEmpty()) {
@@ -456,6 +461,9 @@ private fun NeteasePlaylistTile(
     navController: NavController,
     onUnsubscribe: () -> Unit,
     onDelete: () -> Unit,
+    // 自建分区=网格 fillMaxWidth;收藏分区=横滑固定 160dp(fillMaxWidth=true 会撑满
+    // LazyRow 整屏宽)
+    fillMaxWidth: Boolean = false,
 ) {
     HomeItemContentPlaylist(
         onClick = {
@@ -469,8 +477,7 @@ private fun NeteasePlaylistTile(
                 playlist.id != likedPlaylistId -> onDelete
                 else -> null
             },
-        // 横滑货架固定 160dp 方卡(fillMaxWidth=true 会撑满 LazyRow 整屏宽)
-        fillMaxWidth = false,
+        fillMaxWidth = fillMaxWidth,
     )
 }
 

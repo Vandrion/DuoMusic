@@ -554,7 +554,6 @@ fun LibraryScreen(
                     replayMixPreview = replayMixPreview,
                     showReplayMix = localTrackingEnabled,
                     favoritePreview = libraryOverview?.favorite,
-                    followedPreview = libraryOverview?.followed,
                 )
             }
 
