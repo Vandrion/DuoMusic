@@ -226,8 +226,8 @@ class LibraryViewModel(
     /** 收藏的专辑(/mine/rn/resource/list,repo 自带 10min 行缓存) */
     /** 收藏的 MV 概要(mv/sublist):count+首条封面,库页红心行下横卡用;null=尚未拉取。
      *  拉取后恒非 null(空集/失败都是 (0,null))——入口常驻,别再按 count 藏行(2026-10-08 用户反馈)。 */
-    private val _subscribedMvSummary = MutableStateFlow<Pair<Int, String?>?>(null)
-    val subscribedMvSummary: StateFlow<Pair<Int, String?>?> get() = _subscribedMvSummary.asStateFlow()
+    private val _subscribedMvSummary = MutableStateFlow<Pair<Int, List<String>>?>(null)
+    val subscribedMvSummary: StateFlow<Pair<Int, List<String>>?> get() = _subscribedMvSummary.asStateFlow()
 
     private val _starredAlbums: MutableStateFlow<LocalResource<List<AlbumsResult>>> =
         MutableStateFlow(LocalResource.Loading())
@@ -241,8 +241,8 @@ class LibraryViewModel(
     val neteaseRefreshing: StateFlow<Boolean> get() = _neteaseRefreshing.asStateFlow()
 
     /** 云盘入口封面=云盘第一首歌的封面(用户 2026-10-09 定案;null=空云盘/失败,入口行云朵兜底) */
-    private val _cloudDiskEntry = MutableStateFlow<Pair<String?, Int>?>(null)
-    val cloudDiskEntry: StateFlow<Pair<String?, Int>?> get() = _cloudDiskEntry.asStateFlow()
+    private val _cloudDiskEntry = MutableStateFlow<Pair<List<String>, Int>?>(null)
+    val cloudDiskEntry: StateFlow<Pair<List<String>, Int>?> get() = _cloudDiskEntry.asStateFlow()
 
     /** 自建网易歌单 ID 集(creatorId==账号 uid);长按"取消收藏"只对收藏歌单露出,自建的不能误删 */
     private val _ownNeteasePlaylistIds = MutableStateFlow<Set<String>>(emptySet())
@@ -294,7 +294,7 @@ class LibraryViewModel(
         viewModelScope.launch {
             sharedViewModel.likeChangeEvent.collect { ev ->
                 if (ev.videoId.startsWith(NETEASE_MV_MEDIA_ID_PREFIX) && _subscribedMvSummary.value != null) {
-                    _subscribedMvSummary.value = neteaseRepository.getMvSublistSummary() ?: (0 to null)
+                    _subscribedMvSummary.value = neteaseRepository.getMvSublistSummary() ?: (0 to emptyList())
                 }
             }
         }
@@ -590,7 +590,7 @@ class LibraryViewModel(
                 // 收藏的 MV 概要:入口常驻(2026-10-08 用户反馈 count=0 藏行不可发现)——
                 // 空集/失败都回 (0,null),空态由列表页自己表达
                 launch {
-                    _subscribedMvSummary.value = neteaseRepository.getMvSublistSummary() ?: (0 to null)
+                    _subscribedMvSummary.value = neteaseRepository.getMvSublistSummary() ?: (0 to emptyList())
                 }
                 // 云盘入口信息(limit=1 轻拉):第一首歌封面+曲目数;失败保持旧值
                 launch {

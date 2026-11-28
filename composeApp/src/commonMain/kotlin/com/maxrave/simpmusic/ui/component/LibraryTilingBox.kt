@@ -134,6 +134,7 @@ internal fun WideCard(
     subtitle: String?,
     preview: LibraryCollectionPreview?,
     container: Color,
+    round: Boolean = false,
     onClick: () -> Unit,
 ) {
     Card(
@@ -169,7 +170,7 @@ internal fun WideCard(
                 sleeve = 74.dp,
                 spread = 40.dp,
                 tilt = 11f,
-                round = false,
+                round = round,
                 ring = container,
                 modifier = Modifier.size(width = 150.dp, height = 110.dp),
             )

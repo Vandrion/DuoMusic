@@ -1,12 +1,14 @@
 package com.maxrave.simpmusic.ui.screen.library
 
 import androidx.compose.foundation.Image
+import org.jetbrains.compose.resources.pluralStringResource
 import com.maxrave.domain.data.model.library.LibraryCollectionPreview
 import com.maxrave.simpmusic.ui.component.WideCard
 import com.maxrave.simpmusic.ui.component.taste.libraryCardColor
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import simpmusic.composeapp.generated.resources.replay_mix
+import simpmusic.composeapp.generated.resources.library_artist_count
 import simpmusic.composeapp.generated.resources.replay_mix_subtitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -122,15 +124,17 @@ internal fun LibraryNeteaseTab(
     onUnsubscribeAlbum: (albumId: String) -> Unit = {},
     // "创建的歌单"分区固定入口:弹窗在本文件,建单走 VM(成功后静默刷新三分区)
     onCreatePlaylist: (name: String) -> Unit = {},
-    /** 收藏的 MV 概要(count+封面);null=尚未拉取(行暂不显示,拉完即常驻,空集也显示) */
-    subscribedMv: Pair<Int, String?>? = null,
-    /** 云盘入口封面(第一首歌);null=空云盘/未拉到(云朵兜底) */
-    cloudDiskEntry: Pair<String?, Int>? = null,
+    /** 收藏的 MV 概要(count+前 3 支封面);null=尚未拉取(卡暂不显示,拉完即常驻) */
+    subscribedMv: Pair<Int, List<String>>? = null,
+    /** 云盘概要(前 3 首封面+总数);null=空云盘/未拉到(卡恒显示,空扇兜底) */
+    cloudDiskEntry: Pair<List<String>, Int>? = null,
     onScrolling: (onTop: Boolean) -> Unit = {},
-    // 上游 2.7.0 新卡片风格(2026-11-28 用户定案重构):Replay Mix 卡读本地收听流水;
-    // 红心歌单/云盘行升级为同款 WideCard。已下载/已缓存卡不做——下载管理是独立 chip 页
+    // 上游 2.7.0 新卡片风格(2026-11-28 用户定案重构):全套 WideCard 统一视觉。
+    // 收藏/已关注扇形读本地镜像(跨源);已下载/已缓存卡不做——下载管理是独立 chip 页
     replayMixPreview: LibraryCollectionPreview? = null,
     showReplayMix: Boolean = false,
+    favoritePreview: LibraryCollectionPreview? = null,
+    followedPreview: LibraryCollectionPreview? = null,
 ) {
     // 长按目标:待确认取消收藏/删除的歌单/专辑(均为写操作,弹窗确认;删除不可逆,文案更强)
     var unsubscribePlaylistTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
@@ -224,8 +228,9 @@ internal fun LibraryNeteaseTab(
                     contentPadding = gridContentPadding,
                     state = state,
                 ) {
-                    // 新卡片风格顶区(2026-11-28 重构):红心歌单 hero → Replay Mix → 云盘,
-                    // 同款 WideCard 视觉(封面扇+计数),替代旧满行行卡
+                    // 新卡片风格顶区(2026-11-28 用户两轮定案):全套 WideCard 统一视觉,
+                    // 封面扇=各集合前 3 张封面(同收藏卡)。红心/已关注扇读本地镜像(跨源),
+                    // 云盘/MV 扇=端点 limit 3。已下载/已缓存卡不做(下载管理独立 chip 页)
                     item(span = { GridItemSpan(maxLineSpan) }, key = "netease_top_cards") {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (heartPlaylist != null) {
@@ -233,11 +238,7 @@ internal fun LibraryNeteaseTab(
                                     title = heartPlaylist.title,
                                     subtitle =
                                         stringResource(Res.string.track_count_short, heartPlaylist.trackCount.toString()),
-                                    preview =
-                                        LibraryCollectionPreview(
-                                            heartPlaylist.trackCount,
-                                            listOfNotNull(heartPlaylist.thumbnails),
-                                        ),
+                                    preview = favoritePreview,
                                     container = libraryCardColor(),
                                 ) {
                                     navController.navigate(PlaylistDestination(heartPlaylist.id))
@@ -265,22 +266,44 @@ internal fun LibraryNeteaseTab(
                                 preview =
                                     LibraryCollectionPreview(
                                         cloudDiskEntry?.second ?: 0,
-                                        listOfNotNull(cloudDiskEntry?.first),
+                                        cloudDiskEntry?.first.orEmpty(),
                                     ),
                                 container = libraryCardColor(),
                             ) {
                                 navController.navigate(PlaylistDestination(NETEASE_CLOUD_DISK_PLAYLIST_ID))
                             }
-                        }
-                    }
-                    // 收藏的 MV(用户 2026-10-07 定案):红心行下,同款满行横卡,点击进 MV 列表页
-                    if (subscribedMv != null) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "netease_subscribed_mv_row") {
-                            SubscribedMvRow(
-                                count = subscribedMv.first,
-                                coverUrl = subscribedMv.second,
-                                onClick = { navController.navigate(MvListDestination) },
-                            )
+                            if (subscribedMv != null) {
+                                WideCard(
+                                    title = stringResource(Res.string.favorite_mvs),
+                                    subtitle =
+                                        if (subscribedMv.first > 0) {
+                                            stringResource(Res.string.mv_count_short, subscribedMv.first.toString())
+                                        } else {
+                                            null
+                                        },
+                                    preview =
+                                        LibraryCollectionPreview(
+                                            subscribedMv.first,
+                                            subscribedMv.second,
+                                        ),
+                                    container = libraryCardColor(),
+                                ) {
+                                    navController.navigate(MvListDestination)
+                                }
+                            }
+                            WideCard(
+                                title = stringResource(Res.string.followed),
+                                subtitle = followedPreview?.count?.let { pluralStringResource(Res.plurals.library_artist_count, it, it) },
+                                preview = followedPreview,
+                                container = libraryCardColor(),
+                                round = true,
+                            ) {
+                                navController.navigate(
+                                    LibraryDynamicPlaylistDestination(
+                                        type = LibraryDynamicPlaylistType.Followed.toStringParams(),
+                                    ),
+                                )
+                            }
                         }
                     }
                     // "创建的歌单"分区常驻(用户 2026-09-21 定案):固定"新建歌单"入口 tile 置顶,
@@ -440,65 +463,5 @@ private fun NeteasePlaylistTile(
             },
         fillMaxWidth = true,
     )
-}
-
-/** 收藏的 MV 行:HeartPlaylistRow 同款满行横卡(16:9 封面),点击进收藏 MV 列表页。
- *  空集(封面 null)用视频占位图,count=0 不显"N 个 MV"副标题——入口常驻不藏行 */
-@Composable
-private fun SubscribedMvRow(
-    count: Int,
-    coverUrl: String?,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AsyncImage(
-            model =
-                ImageRequest
-                    .Builder(LocalPlatformContext.current)
-                    .data(coverUrl)
-                    .diskCachePolicy(CachePolicy.ENABLED)
-                    .diskCacheKey(coverUrl)
-                    .crossfade(550)
-                    .build(),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            placeholder = rememberHolderPainter(),
-            error = rememberHolderPainter(),
-            modifier =
-                Modifier
-                    .size(112.dp)
-                    .aspectRatio(16f / 9f)
-                    .clip(ArtworkShape),
-        )
-        Column(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp),
-        ) {
-            Text(
-                text = stringResource(Res.string.favorite_mvs),
-                style = typo().titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (count > 0) {
-                Text(
-                    text = stringResource(Res.string.mv_count_short, count.toString()),
-                    style = typo().bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
 }
 

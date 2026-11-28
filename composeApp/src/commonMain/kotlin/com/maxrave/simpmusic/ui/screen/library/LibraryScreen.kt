@@ -553,6 +553,8 @@ fun LibraryScreen(
                     // 新卡片风格(2026-11-28 重构):红心歌单/云盘卡在 tab 内,Replay Mix 传参进来
                     replayMixPreview = replayMixPreview,
                     showReplayMix = localTrackingEnabled,
+                    favoritePreview = libraryOverview?.favorite,
+                    followedPreview = libraryOverview?.followed,
                 )
             }
 
