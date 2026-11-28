@@ -112,10 +112,13 @@ internal fun LibraryYouTubeTab(
     onUnsubscribePlaylist: (playlistId: String) -> Unit = {},
     onScrolling: (onTop: Boolean) -> Unit = {},
     // 顶区卡片栈数据(follow 网易侧逻辑,2026-11-28):收藏 hero=赞过的音乐(LM 歌单),
-    // Replay Mix 卡,小卡行=稍后再听|已关注(云端订阅)。favoritePreview 仅在 LM 缺席时兜底
+    // Replay Mix 卡,小卡行=稍后再听|已关注(云端订阅)。favoritePreview 仅在 LM 缺席时兜底;
+    // likedCovers/watchLaterCovers=LM/SE 卡的歌曲封面扇(前三首,browse 拉取),null 回落马赛克单封
     favoritePreview: LibraryCollectionPreview? = null,
     replayMixPreview: LibraryCollectionPreview? = null,
     showReplayMix: Boolean = false,
+    likedCovers: List<String>? = null,
+    watchLaterCovers: List<String>? = null,
 ) {
     // 长按目标:待确认删除(自建)/取消收藏(他人歌单)的写操作,均弹窗确认
     var deletePlaylistTarget by remember { mutableStateOf<PlaylistsResult?>(null) }
@@ -207,9 +210,10 @@ internal fun LibraryYouTubeTab(
                                     likedMusicEntry?.itemCount
                                         ?: favoritePreview?.count?.let { pluralStringResource(Res.plurals.liked_songs_count, it, it) },
                                 preview =
-                                    likedMusicEntry?.let {
-                                        LibraryCollectionPreview(0, listOfNotNull(it.thumbnails.lastOrNull()?.url))
-                                    } ?: favoritePreview,
+                                    likedCovers?.let { LibraryCollectionPreview(0, it) }
+                                        ?: likedMusicEntry?.let {
+                                            LibraryCollectionPreview(0, listOfNotNull(it.thumbnails.lastOrNull()?.url))
+                                        } ?: favoritePreview,
                                 container = libraryCardColor(),
                             ) {
                                 if (likedMusicEntry != null) {
@@ -240,7 +244,8 @@ internal fun LibraryYouTubeTab(
                                     CollectionCard(
                                         title = watchLaterEntry.title,
                                         preview =
-                                            LibraryCollectionPreview(0, listOfNotNull(watchLaterEntry.thumbnails.lastOrNull()?.url)),
+                                            watchLaterCovers?.let { LibraryCollectionPreview(0, it) }
+                                                ?: LibraryCollectionPreview(0, listOfNotNull(watchLaterEntry.thumbnails.lastOrNull()?.url)),
                                         countText = watchLaterEntry.itemCount,
                                         round = false,
                                         container = libraryCardColor(),

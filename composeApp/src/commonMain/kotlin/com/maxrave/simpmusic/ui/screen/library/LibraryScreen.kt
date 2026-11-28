@@ -232,6 +232,12 @@ fun LibraryScreen(
     LaunchedEffect(localTrackingEnabled) {
         if (localTrackingEnabled) viewModel.refreshReplayMixPreview()
     }
+    // YT 系统歌单(LM/SE)卡片封面扇:进库页拉一次,失败/未登录静默回落马赛克单封
+    val ytLikedCovers by viewModel.ytLikedCovers.collectAsStateWithLifecycle()
+    val ytWatchLaterCovers by viewModel.ytWatchLaterCovers.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        viewModel.refreshYouTubeSystemCovers()
+    }
 
     val selectionState = rememberSongSelectionState()
     val selectionViewModel: SongSelectionViewModel = koinViewModel()
@@ -521,6 +527,8 @@ fun LibraryScreen(
                     favoritePreview = libraryOverview?.favorite,
                     replayMixPreview = replayMixPreview,
                     showReplayMix = localTrackingEnabled,
+                    likedCovers = ytLikedCovers,
+                    watchLaterCovers = ytWatchLaterCovers,
                 )
             }
 

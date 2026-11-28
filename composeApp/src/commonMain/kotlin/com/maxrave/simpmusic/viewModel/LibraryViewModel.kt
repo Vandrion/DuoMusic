@@ -203,6 +203,14 @@ class LibraryViewModel(
     private val _replayMixPreview: MutableStateFlow<LibraryCollectionPreview?> = MutableStateFlow(null)
     val replayMixPreview: StateFlow<LibraryCollectionPreview?> get() = _replayMixPreview.asStateFlow()
 
+    // LM(赞过的音乐)/SE(稍后再听)卡的歌曲封面扇(2026-11-28 用户定案"封面用扇形的,用歌曲封面"):
+    // 各取系统歌单首屏前三首的封面。null=还没拉到或失败,UI 回落歌单自带马赛克单封
+    private val _ytLikedCovers: MutableStateFlow<List<String>?> = MutableStateFlow(null)
+    val ytLikedCovers: StateFlow<List<String>?> get() = _ytLikedCovers.asStateFlow()
+
+    private val _ytWatchLaterCovers: MutableStateFlow<List<String>?> = MutableStateFlow(null)
+    val ytWatchLaterCovers: StateFlow<List<String>?> get() = _ytWatchLaterCovers.asStateFlow()
+
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val youtubeLoggedIn = dataStoreManager.loggedIn.mapLatest { it == DataStoreManager.TRUE }
@@ -413,6 +421,27 @@ class LibraryViewModel(
             _replayMixPreview.value = LibraryCollectionPreview(songs.size, songs.mapNotNull { it.thumbnails }.take(3))
         }
     }
+
+    /** LM/SE 封面扇并行各拉各的,失败静默(null=UI 回落马赛克单封);browse 首屏整页,取前三即止 */
+    fun refreshYouTubeSystemCovers() {
+        viewModelScope.launch { _ytLikedCovers.value = ytSystemPlaylistCovers("LM") }
+        viewModelScope.launch { _ytWatchLaterCovers.value = ytSystemPlaylistCovers("SE") }
+    }
+
+    /** YT 系统歌单首屏前三首封面;getPlaylistData 无 Loading 发射,first() 即终态 */
+    private suspend fun ytSystemPlaylistCovers(systemId: String): List<String>? =
+        runCatching {
+            playlistRepository
+                .getPlaylistData(systemId, "")
+                .first()
+                .data
+                ?.first
+                ?.tracks
+                .orEmpty()
+                .take(3)
+                .mapNotNull { it.thumbnails?.lastOrNull()?.url }
+                .takeIf { it.isNotEmpty() }
+        }.getOrNull()
 
     fun setCurrentScreen(chipType: LibraryChipType) {
         screenChosen = true
