@@ -123,8 +123,6 @@ internal fun LibraryNeteaseTab(
     onUnsubscribePlaylist: (playlistId: String) -> Unit = {},
     onDeletePlaylist: (playlistId: String) -> Unit = {},
     onUnsubscribeAlbum: (albumId: String) -> Unit = {},
-    // "创建的歌单"分区固定入口:弹窗在本文件,建单走 VM(成功后静默刷新三分区)
-    onCreatePlaylist: (name: String) -> Unit = {},
     /** 收藏的 MV 概要(count+前 3 支封面);null=尚未拉取(卡暂不显示,拉完即常驻) */
     subscribedMv: Pair<Int, List<String>>? = null,
     /** 云盘概要(前 3 首封面+总数);null=空云盘/未拉到(卡恒显示,空扇兜底) */
@@ -140,7 +138,6 @@ internal fun LibraryNeteaseTab(
     var unsubscribePlaylistTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
     var deletePlaylistTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
     var unsubscribeAlbumTarget by remember { mutableStateOf<AlbumsResult?>(null) }
-    var showCreatePlaylist by remember { mutableStateOf(false) }
     val state = rememberLazyGridState()
     state.scrollReportingEffect(onScrolling)
     val pullToRefreshState = rememberPullToRefreshState()
@@ -321,26 +318,24 @@ internal fun LibraryNeteaseTab(
                             }
                         }
                     }
-                    // "创建的歌单"分区常驻(用户 2026-09-21 定案):固定"新建歌单"入口 tile 置顶,
-                    // 无自建歌单也露出分区标题+入口。
-                    // 2026-11-28 三轮:自建歌单分区还原大 tile 网格(用户要求还原;
-                    // 收藏歌单/专辑保持横滑货架)
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "netease_created_header") {
-                        SectionHeader(stringResource(Res.string.created_playlists))
-                    }
-                    item(key = "netease_create_playlist") {
-                        CreatePlaylistTile(onClick = { showCreatePlaylist = true })
-                    }
-                    items(ownPlaylists, key = { "netease_pl_${it.id}" }) { playlist ->
-                        NeteasePlaylistTile(
-                            playlist = playlist,
-                            likedPlaylistId = likedPlaylistId,
-                            ownPlaylistIds = ownPlaylistIds,
-                            navController = navController,
-                            onUnsubscribe = { unsubscribePlaylistTarget = playlist },
-                            onDelete = { deletePlaylistTarget = playlist },
-                            fillMaxWidth = true,
-                        )
+                    // "创建的歌单"分区:大 tile 网格(2026-11-28 三轮还原)。
+                    // "新建歌单"入口 tile 已删(2026-11-28 四轮用户定案);无自建歌单时
+                    // 整个分区隐藏(建单走歌曲菜单/多选"添加到歌单→新建")
+                    if (ownPlaylists.isNotEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "netease_created_header") {
+                            SectionHeader(stringResource(Res.string.created_playlists))
+                        }
+                        items(ownPlaylists, key = { "netease_pl_${it.id}" }) { playlist ->
+                            NeteasePlaylistTile(
+                                playlist = playlist,
+                                likedPlaylistId = likedPlaylistId,
+                                ownPlaylistIds = ownPlaylistIds,
+                                navController = navController,
+                                onUnsubscribe = { unsubscribePlaylistTarget = playlist },
+                                onDelete = { deletePlaylistTarget = playlist },
+                                fillMaxWidth = true,
+                            )
+                        }
                     }
 
                     if (collectedPlaylists.isNotEmpty()) {
@@ -420,15 +415,6 @@ internal fun LibraryNeteaseTab(
                 unsubscribeAlbumTarget = null
             },
             onDismiss = { unsubscribeAlbumTarget = null },
-        )
-    }
-    if (showCreatePlaylist) {
-        CreatePlaylistDialog(
-            onCreate = {
-                showCreatePlaylist = false
-                onCreatePlaylist(it)
-            },
-            onDismiss = { showCreatePlaylist = false },
         )
     }
 }

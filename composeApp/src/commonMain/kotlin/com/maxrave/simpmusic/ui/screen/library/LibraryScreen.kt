@@ -516,7 +516,6 @@ fun LibraryScreen(
                     onRefresh = { viewModel.getYouTubeLibrary(force = true) },
                     onDeletePlaylist = { viewModel.deleteYouTubePlaylist(it) },
                     onUnsubscribePlaylist = { viewModel.unsubscribeYouTubePlaylist(it) },
-                    onCreatePlaylist = { viewModel.createYouTubePlaylistInLibrary(it) },
                     onScrolling = tabScrolling,
                     topCards = {
                         // 上游 2.7.0 收藏预览卡+Replay Mix 卡;Cached 卡仅 Android 有盘上缓存
@@ -546,7 +545,6 @@ fun LibraryScreen(
                     onUnsubscribePlaylist = { viewModel.unsubscribeNeteasePlaylist(it) },
                     onDeletePlaylist = { viewModel.deleteNeteasePlaylist(it) },
                     onUnsubscribeAlbum = { viewModel.unsubscribeNeteaseAlbum(it) },
-                    onCreatePlaylist = { viewModel.createNeteasePlaylistInLibrary(it) },
                     subscribedMv = subscribedMvSummary,
                     cloudDiskEntry = cloudDiskEntry,
                     onScrolling = tabScrolling,

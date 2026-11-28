@@ -97,8 +97,6 @@ internal fun LibraryYouTubeTab(
     // 系统歌单(LM/SE)置顶行不参与。两端同一 playlist/delete 端点,语义由归属决定
     onDeletePlaylist: (playlistId: String) -> Unit = {},
     onUnsubscribePlaylist: (playlistId: String) -> Unit = {},
-    // "创建的歌单"分区固定入口:弹窗在本文件,建单走 VM(成功后静默刷新)
-    onCreatePlaylist: (name: String) -> Unit = {},
     onScrolling: (onTop: Boolean) -> Unit = {},
     // 上游 2.7.0 收藏预览卡+Replay Mix 卡(跨源通用,读本地库表):tab 顶部 item 渲染
     topCards: (@Composable () -> Unit)? = null,
@@ -106,7 +104,6 @@ internal fun LibraryYouTubeTab(
     // 长按目标:待确认删除(自建)/取消收藏(他人歌单)的写操作,均弹窗确认
     var deletePlaylistTarget by remember { mutableStateOf<PlaylistsResult?>(null) }
     var unsubscribePlaylistTarget by remember { mutableStateOf<PlaylistsResult?>(null) }
-    var showCreatePlaylist by remember { mutableStateOf(false) }
     val state = rememberLazyGridState()
     state.scrollReportingEffect(onScrolling)
     val pullToRefreshState = rememberPullToRefreshState()
@@ -199,12 +196,10 @@ internal fun LibraryYouTubeTab(
                         }
                     }
 
-                    // "创建的歌单"分区常驻(与网易 tab 同构):固定"新建歌单"入口 tile 置顶
+                    // "创建的歌单"分区:网格。"新建歌单"入口 tile 已删(2026-11-28 四轮
+                    // 用户定案,follow 网易侧);建单走歌曲菜单/多选"添加到歌单→新建"
                     item(span = { GridItemSpan(maxLineSpan) }, key = "yt_cloud_header") {
                         SectionHeader(stringResource(Res.string.created_playlists))
-                    }
-                    item(key = "yt_create_playlist") {
-                        CreatePlaylistTile(onClick = { showCreatePlaylist = true })
                     }
                     items(playlistList, key = { "yt_${it.browseId}" }) { playlist ->
                         HomeItemContentPlaylist(
@@ -291,15 +286,6 @@ internal fun LibraryYouTubeTab(
                 unsubscribePlaylistTarget = null
             },
             onDismiss = { unsubscribePlaylistTarget = null },
-        )
-    }
-    if (showCreatePlaylist) {
-        CreatePlaylistDialog(
-            onCreate = {
-                showCreatePlaylist = false
-                onCreatePlaylist(it)
-            },
-            onDismiss = { showCreatePlaylist = false },
         )
     }
 }
