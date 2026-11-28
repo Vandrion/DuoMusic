@@ -17,7 +17,6 @@ import com.maxrave.domain.data.model.library.LibraryOverview
 import com.maxrave.domain.data.model.searchResult.playlists.PlaylistsResult
 import com.maxrave.domain.data.model.searchResult.songs.Thumbnail
 import com.maxrave.domain.data.type.ChartItem
-import com.maxrave.domain.data.type.MonthlyRecapItem
 import com.maxrave.domain.data.type.PlaylistType
 import com.maxrave.domain.data.type.RecentlyType
 import com.maxrave.domain.extension.now
@@ -28,7 +27,6 @@ import com.maxrave.domain.repository.AccountRepository
 import com.maxrave.domain.repository.AnalyticsRepository
 import com.maxrave.domain.repository.ArtistRepository
 import com.maxrave.domain.repository.CommonRepository
-import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.repository.PodcastRepository
@@ -91,8 +89,6 @@ class LibraryViewModel(
     private val neteaseRepository: NeteaseRepositoryImpl,
     private val artistRepository: ArtistRepository,
     private val accountRepository: AccountRepository,
-    // 上游 2.7.0 Cached 卡预览取数(播放器缓存盘点)
-    private val cacheRepository: CacheRepository,
 ) : BaseViewModel() {
     private val downloadUtils: DownloadHandler by inject<DownloadHandler>()
     private val mutationBus: LibraryMutationBus by inject()
@@ -163,19 +159,6 @@ class LibraryViewModel(
         MutableStateFlow(LocalResource.Loading())
     val listCanvasSong: StateFlow<LocalResource<List<SongEntity>>> get() = _listCanvasSong.asStateFlow()
 
-    /**
-     * The months the Wrapped tab offers a recap for, newest first.
-     *
-     * A [MonthlyRecapItem] rather than the destination's own
-     * [LibraryDynamicPlaylistType.MonthlyRecap]: the tab draws these through the shared
-     * `GridLibraryPlaylist`, which renders only [PlaylistType]s, and a tile needs a title and a
-     * cover on top of the year and month the destination carries. The destination is rebuilt from
-     * the year and month when a tile is tapped.
-     */
-    private val _monthlyRecaps: MutableStateFlow<LocalResource<List<MonthlyRecapItem>>> =
-        MutableStateFlow(LocalResource.Loading())
-    val monthlyRecaps: StateFlow<LocalResource<List<MonthlyRecapItem>>> get() = _monthlyRecaps.asStateFlow()
-
     private val _accountThumbnail: MutableStateFlow<String?> = MutableStateFlow(null)
     val accountThumbnail: StateFlow<String?> get() = _accountThumbnail.asStateFlow()
 
@@ -190,14 +173,6 @@ class LibraryViewModel(
     /** Counts and newest artwork for the four Your library cards; null until the first read lands. */
     private val _libraryOverview: MutableStateFlow<LibraryOverview?> = MutableStateFlow(null)
     val libraryOverview: StateFlow<LibraryOverview?> get() = _libraryOverview.asStateFlow()
-
-
-    /**
-     * The Cached card's count and newest artwork. Kept apart from [libraryOverview] because the
-     * player cache is no table to observe: the screen asks again each time it is shown.
-     */
-    private val _cachedPreview: MutableStateFlow<LibraryCollectionPreview?> = MutableStateFlow(null)
-    val cachedPreview: StateFlow<LibraryCollectionPreview?> get() = _cachedPreview.asStateFlow()
 
     /** The Replay Mix card's count and top artwork, read each time the screen is shown: it changes daily. */
     private val _replayMixPreview: MutableStateFlow<LibraryCollectionPreview?> = MutableStateFlow(null)
@@ -406,14 +381,6 @@ class LibraryViewModel(
             LibraryChipType.FAVORITE_PLAYLIST,
             LibraryChipType.FAVORITE_PODCAST,
         )
-
-    fun refreshCachedPreview() {
-        viewModelScope.launch {
-            val songs = loadCachedSongs(cacheRepository, songRepository)
-            // The same three the other cards fan out.
-            _cachedPreview.value = LibraryCollectionPreview(songs.size, songs.mapNotNull { it.thumbnails }.take(3))
-        }
-    }
 
     fun refreshReplayMixPreview() {
         viewModelScope.launch {
@@ -1098,75 +1065,6 @@ class LibraryViewModel(
         }
     }
 
-    /**
-     * Which of the last twelve months the user actually listened in, and what each tile shows.
-     *
-     * A month with no plays is left out rather than shown empty: a "Recap March" that opens onto
-     * nothing is worse than no row at all. Twelve is a cap, not a quota — a new install shows one
-     * row, or none.
-     *
-     * The count comes first and gates everything after it: twelve `COUNT`s over an indexed
-     * timestamp range are cheap, so the months with nothing in them are dropped before anything
-     * asks them for a ranking. Only the survivors pay for a cover.
-     *
-     * Title and cover are resolved here rather than in the tile, which cannot suspend: the title
-     * needs a month name out of a string resource with a format argument, and the cover needs a
-     * ranking query followed by a song lookup.
-     */
-    fun getMonthlyRecaps() {
-        _monthlyRecaps.value = LocalResource.Loading()
-        viewModelScope.launch {
-            val today = now().date
-            val thisMonth = LocalDate(today.year, today.month, 1)
-            val months =
-                (0 until MONTHS_OF_RECAP)
-                    .map { thisMonth.minus(it, DateTimeUnit.MONTH) }
-                    .mapNotNull { firstDay ->
-                        val lastDay = firstDay.plus(1, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY)
-                        val start = firstDay.atTime(0, 0)
-                        val end = lastDay.atTime(23, 59, 59)
-                        val plays =
-                            analyticsRepository
-                                .getPlaybackEventCountInRange(
-                                    startTimestamp = start,
-                                    endTimestamp = end,
-                                ).firstOrNull() ?: 0L
-                        if (plays <= 0L) return@mapNotNull null
-                        MonthlyRecapItem(
-                            year = firstDay.year,
-                            month = firstDay.month.number,
-                            title = recapTitle(firstDay.year, firstDay.month, today.year),
-                        )
-                    }
-            _monthlyRecaps.value = LocalResource.Success(months)
-        }
-    }
-
-    /**
-     * "Recap January", or "Recap January 2025" once the year stops being obvious.
-     *
-     * The same rule and the same two format strings as the header the tile opens — see
-     * [LibraryDynamicPlaylistType.title]. Fully qualified because [BaseViewModel] has a `getString`
-     * of its own that takes no format argument and wraps `runBlocking`, which has no business
-     * running inside a coroutine that is already suspended here.
-     */
-    private suspend fun recapTitle(
-        year: Int,
-        month: Month,
-        currentYear: Int,
-    ): String {
-        val monthName =
-            org.jetbrains.compose.resources
-                .getString(monthFullNameResource(month))
-        return if (year == currentYear) {
-            org.jetbrains.compose.resources
-                .getString(Res.string.wrapped_recap_month, monthName)
-        } else {
-            org.jetbrains.compose.resources
-                .getString(Res.string.wrapped_recap_month_year, monthName, year.toString())
-        }
-    }
-
     fun getChartPlaylists() {
         _chartPlaylists.value = LocalResource.Loading()
         viewModelScope.launch {
@@ -1202,10 +1100,5 @@ class LibraryViewModel(
             delay(500) // Wait for the database to update
             getRecentlyAdded()
         }
-    }
-
-    companion object {
-        /** How far back the Wrapped tab offers recaps, counting the current month as the first. */
-        private const val MONTHS_OF_RECAP = 12
     }
 }
