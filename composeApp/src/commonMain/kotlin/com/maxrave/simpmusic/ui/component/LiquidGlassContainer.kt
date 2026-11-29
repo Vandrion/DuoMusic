@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.LocalDensity
 import com.kyant.backdrop.backdrops.rememberBackdrop as rememberDrawnBackdrop
 import com.maxrave.simpmusic.expect.ui.LocalAppWindowHeight
 import com.maxrave.simpmusic.expect.ui.LocalAppBackdrop
-import com.maxrave.simpmusic.expect.ui.rememberDisplayCornerRadius
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
 import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
 import com.maxrave.simpmusic.ui.theme.LocalSheetOverDarkScreen
@@ -532,8 +531,8 @@ fun SheetSurface(
             minOf(byHeight, (1f - (top - statusBarPx) / rampPx).coerceIn(0f, 1f))
         }
     }
-    // Concentric with the screen: the display's corner minus the inset, so both corners share a centre.
-    val radius = (rememberDisplayCornerRadius() ?: SheetFallbackDisplayCorner) - SheetInset
+    // r 角与迷你播放条同款(16dp,2026-11-29 用户定案)。fullHeight 时底部照旧收平。
+    val radius = SheetCorner
     val inset = lerp(SheetInset, 0.dp, fullHeight)
     val bottomRadius = lerp(radius, 0.dp, fullHeight)
     val shape =
@@ -559,18 +558,15 @@ fun SheetSurface(
                     interaction = null,
                     highlight = Highlight(width = 0.dp),
                     blurScale = 3f,
-                    minScrim = if (lightOverDark) SheetLightOverDarkTint else 0.3f,
-                    maxScrim = if (lightOverDark) SheetLightOverDarkTint else 0.5f,
+                    // 面近实心:半透明下磨砂采样会浮现「石纹」杂色(用户 2026-11-29),
+                    // 提高到 0.85/0.9 后表面平滑,玻璃感保留在圆角与边缘
+                    minScrim = if (lightOverDark) SheetLightOverDarkTint else 0.85f,
+                    maxScrim = if (lightOverDark) SheetLightOverDarkTint else 0.9f,
                     // lens 关闭:边缘折射带在浅色 backdrop 上渲染成粗白边,圆角处与本体
                     // 曲率不同心=「剪刀没剪齐」观感(用户 2026-11-29);纯 blur+rim 已够玻璃感
                     lensHeight = null,
                     lensAmount = null,
-                    innerShadow =
-                        InnerShadow(
-                            radius = 12.dp,
-                            offset = DpOffset.Zero,
-                            color = Color.Black.copy(alpha = if (darkGlass) 0.35f else 0.12f),
-                        ),
+                    // innerShadow 关闭:8dp 圆角下 12dp 内阴影会在角上折出对角线痕
                 ),
         shape = shape,
         // The sheet's own colour fades in over the glass as it fills the window.
@@ -583,6 +579,6 @@ private val SheetInset = 8.dp
 
 // The dimming every action sheet draws behind itself (their scrimColor).
 private val SheetScrim = Color.Black.copy(alpha = .5f)
-private val SheetFallbackDisplayCorner = 40.dp
+private val SheetCorner = 16.dp
 private val SheetFullHeightRamp = 56.dp
 private const val SheetLightOverDarkTint = 0.75f
