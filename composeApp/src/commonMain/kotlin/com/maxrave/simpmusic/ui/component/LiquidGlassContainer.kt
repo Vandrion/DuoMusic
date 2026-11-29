@@ -557,12 +557,14 @@ fun SheetSurface(
                     luminance = { 0.5f },
                     shape = shape,
                     interaction = null,
-                    highlight = Highlight(width = 1.dp),
+                    highlight = Highlight(width = 0.dp),
                     blurScale = 3f,
                     minScrim = if (lightOverDark) SheetLightOverDarkTint else 0.3f,
                     maxScrim = if (lightOverDark) SheetLightOverDarkTint else 0.5f,
-                    lensHeight = 12.dp,
-                    lensAmount = 24.dp,
+                    // lens 关闭:边缘折射带在浅色 backdrop 上渲染成粗白边,圆角处与本体
+                    // 曲率不同心=「剪刀没剪齐」观感(用户 2026-11-29);纯 blur+rim 已够玻璃感
+                    lensHeight = null,
+                    lensAmount = null,
                     innerShadow =
                         InnerShadow(
                             radius = 12.dp,

@@ -1,16 +1,24 @@
 package com.maxrave.simpmusic.ui.screen.library
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -26,7 +34,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color as GrafColor
 import com.maxrave.simpmusic.extension.angledGradientBackground
+import com.maxrave.simpmusic.ui.component.SheetSurface
+import com.maxrave.simpmusic.expect.ui.LocalAppBackdrop
+import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
 import com.maxrave.simpmusic.ui.component.rememberSurfaceDarkColors
 import com.maxrave.simpmusic.ui.icon.Add
 import com.maxrave.simpmusic.ui.icon.SimpIcons
@@ -98,47 +110,107 @@ internal fun CreatePlaylistTile(onClick: () -> Unit) {
  * 新建云端歌单弹窗(库页入口,无初始曲目):点"创建"即乐观关闭,成败 toast 由 VM 提示
  * (成功后 VM 静默刷新,新歌单几秒内出现在分区里)。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CreatePlaylistDialog(
     onCreate: (name: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
-    AlertDialog(
-        containerColor = rememberSurfaceDarkColors().container,
-        titleContentColor = rememberSurfaceDarkColors().content,
-        textContentColor = rememberSurfaceDarkColors().content,
-        title = { Text(text = stringResource(Res.string.create_new_playlist)) },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text(text = stringResource(Res.string.playlist_name)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                enabled = name.isNotBlank(),
-                onClick = {
-                    val trimmed = name.trim()
-                    if (trimmed.isNotEmpty()) {
-                        onDismiss()
-                        onCreate(trimmed)
+    // 玻璃可用(玻璃开+有 backdrop)→玻璃底弹窗(与创建弹框同壳);键盘 inset 走
+    // contentWindowInsets=ime(2026-11-29 重测,9 月两法失败后依赖列车已升级)。
+    // 不可用→原居中 AlertDialog(9 月定案:文字输入弹窗避开底部 sheet 的兜底形态)
+    val glassReady = LocalLiquidGlassEnabled.current && LocalAppBackdrop.current != null
+    if (glassReady) {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = GrafColor.Transparent,
+            contentColor = GrafColor.Transparent,
+            dragHandle = null,
+            scrimColor = GrafColor.Black.copy(alpha = .5f),
+            contentWindowInsets = { WindowInsets.ime },
+        ) {
+            SheetSurface {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .imePadding()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.create_new_playlist),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = rememberSurfaceDarkColors().content,
+                    )
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(text = stringResource(Res.string.playlist_name)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(onClick = onDismiss) {
+                            Text(text = stringResource(Res.string.cancel))
+                        }
+                        TextButton(
+                            enabled = name.isNotBlank(),
+                            onClick = {
+                                val trimmed = name.trim()
+                                if (trimmed.isNotEmpty()) {
+                                    onDismiss()
+                                    onCreate(trimmed)
+                                }
+                            },
+                        ) {
+                            Text(text = stringResource(Res.string.create))
+                        }
                     }
-                },
-            ) {
-                Text(text = stringResource(Res.string.create))
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(Res.string.cancel))
-            }
-        },
-    )
+        }
+    } else {
+        AlertDialog(
+            containerColor = rememberSurfaceDarkColors().container,
+            titleContentColor = rememberSurfaceDarkColors().content,
+            textContentColor = rememberSurfaceDarkColors().content,
+            title = { Text(text = stringResource(Res.string.create_new_playlist)) },
+            text = {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(text = stringResource(Res.string.playlist_name)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            onDismissRequest = onDismiss,
+            confirmButton = {
+                TextButton(
+                    enabled = name.isNotBlank(),
+                    onClick = {
+                        val trimmed = name.trim()
+                        if (trimmed.isNotEmpty()) {
+                            onDismiss()
+                            onCreate(trimmed)
+                        }
+                    },
+                ) {
+                    Text(text = stringResource(Res.string.create))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(text = stringResource(Res.string.cancel))
+                }
+            },
+        )
+    }
 }
 
 /**
