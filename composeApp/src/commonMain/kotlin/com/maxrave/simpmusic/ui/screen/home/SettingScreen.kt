@@ -868,6 +868,15 @@ fun SettingScreen(
                             layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
                         },
                 )
+                SearchTextField(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = stringResource(Res.string.search_settings),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    // The groups' own corner and fill, so the field reads as one of them.
+                    shape = SettingGroupShape,
+                    containerColor = settingGroupBackground(),
+                )
                 // Above every section, and inside item 0 rather than an item of its own, for the
                 // glow reason above.
                 if (SHOW_LOGIN_SYNC_SETTINGS) {
@@ -923,6 +932,7 @@ fun SettingScreen(
                             DataStoreManager.THEME_MODE_SYSTEM to stringResource(Res.string.theme_mode_system),
                             DataStoreManager.THEME_MODE_DARK to stringResource(Res.string.theme_mode_dark),
                             DataStoreManager.THEME_MODE_LIGHT to stringResource(Res.string.theme_mode_light),
+                            DataStoreManager.THEME_MODE_AMOLED to stringResource(Res.string.theme_mode_amoled),
                         )
                     SettingItem(
                         title = stringResource(Res.string.theme),
@@ -1016,6 +1026,26 @@ fun SettingScreen(
                                     ),
                                 )
                             },
+                        )
+                        // Same Android 12 gate as the style above: the background is a blur too, and without
+                        // one it would show four turning squares of artwork.
+                        SettingItem(
+                            title = stringResource(Res.string.animated_lyrics_background),
+                            subtitle = stringResource(Res.string.animated_lyrics_background_description),
+                            switch = (animatedLyricsBackground to { viewModel.setAnimatedLyricsBackground(it) }),
+                        )
+                        SettingItem(
+                            title = stringResource(Res.string.lyrics_background_pulse),
+                            subtitle =
+                                stringResource(
+                                    if (animatedLyricsBackground) {
+                                        Res.string.lyrics_background_pulse_description
+                                    } else {
+                                        Res.string.lyrics_background_pulse_needs_animated
+                                    },
+                                ),
+                            switch = (lyricsBackgroundPulse to { viewModel.setLyricsBackgroundPulse(it) }),
+                            isEnable = animatedLyricsBackground,
                         )
                         // Android only: the launcher entry is an activity-alias the app switches, and
                         // Desktop keeps its packaged icon, so there currentAppIcon() is null and the row is gone.
@@ -1293,6 +1323,12 @@ fun SettingScreen(
                         subtitle = stringResource(Res.string.enable_liquid_glass_effect_description),
                         smallSubtitle = true,
                         switch = (enableLiquidGlass to { viewModel.setEnableLiquidGlass(it) }),
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.scroll_long_text),
+                        subtitle = stringResource(Res.string.scroll_long_text_description),
+                        smallSubtitle = true,
+                        switch = (scrollLongText to { viewModel.setTitleMarquee(it) }),
                     )
                 }
             }

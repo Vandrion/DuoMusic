@@ -2956,6 +2956,14 @@ fun NowPlayingBottomSheet(
                             onAddLyrics()
                         }
                     }
+                    if (onDeleteLyrics != null) {
+                        ActionButton(
+                            icon = SimpIcons.Delete,
+                            text = Res.string.delete_lyrics,
+                        ) {
+                            pendingDeleteLyrics = onDeleteLyrics
+                        }
+                    }
                     Crossfade(targetState = setSleepTimerEnable) {
                         val sleepTimerState = uiState.sleepTimer
                         if (it) {

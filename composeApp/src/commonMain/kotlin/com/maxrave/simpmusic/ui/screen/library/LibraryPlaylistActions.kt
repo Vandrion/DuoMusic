@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -117,70 +118,37 @@ internal fun CreatePlaylistDialog(
     onDismiss: () -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
-    // 玻璃可用(玻璃开+有 backdrop)→玻璃底弹窗(与创建弹框同壳);键盘 inset 走
-    // contentWindowInsets=ime(2026-11-29 重测,9 月两法失败后依赖列车已升级)。
-    // 不可用→原居中 AlertDialog(9 月定案:文字输入弹窗避开底部 sheet 的兜底形态)
+    // 统一底部弹出(用户 2026-11-29:扁平态也和玻璃态一样从下面出来);键盘 inset 走
+    // contentWindowInsets=ime(2026-11-29 重测可用)。玻璃可用=SheetSurface 同壳,
+    // 否则=M3 原生扁平面(containerColor 按主题 surface 色)
     val glassReady = LocalLiquidGlassEnabled.current && LocalAppBackdrop.current != null
-    if (glassReady) {
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = GrafColor.Transparent,
-            contentColor = GrafColor.Transparent,
-            dragHandle = null,
-            scrimColor = GrafColor.Black.copy(alpha = .5f),
-            contentWindowInsets = { WindowInsets.ime },
-        ) {
-            SheetSurface {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .imePadding()
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.create_new_playlist),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = rememberSurfaceDarkColors().content,
-                    )
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text(text = stringResource(Res.string.playlist_name)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        TextButton(onClick = onDismiss) {
-                            Text(text = stringResource(Res.string.cancel))
-                        }
-                        TextButton(
-                            enabled = name.isNotBlank(),
-                            onClick = {
-                                val trimmed = name.trim()
-                                if (trimmed.isNotEmpty()) {
-                                    onDismiss()
-                                    onCreate(trimmed)
-                                }
-                            },
-                        ) {
-                            Text(text = stringResource(Res.string.create))
-                        }
-                    }
-                }
-            }
-        }
-    } else {
-        AlertDialog(
-            containerColor = rememberSurfaceDarkColors().container,
-            titleContentColor = rememberSurfaceDarkColors().content,
-            textContentColor = rememberSurfaceDarkColors().content,
-            title = { Text(text = stringResource(Res.string.create_new_playlist)) },
-            text = {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor =
+            if (glassReady) {
+                GrafColor.Transparent
+            } else {
+                rememberSurfaceDarkColors().container
+            },
+        contentColor = GrafColor.Transparent,
+        dragHandle = null,
+        scrimColor = GrafColor.Black.copy(alpha = .5f),
+        contentWindowInsets = { WindowInsets.ime },
+    ) {
+        val content: @Composable ColumnScope.() -> Unit = {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.create_new_playlist),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = rememberSurfaceDarkColors().content,
+                )
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -188,28 +156,33 @@ internal fun CreatePlaylistDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-            },
-            onDismissRequest = onDismiss,
-            confirmButton = {
-                TextButton(
-                    enabled = name.isNotBlank(),
-                    onClick = {
-                        val trimmed = name.trim()
-                        if (trimmed.isNotEmpty()) {
-                            onDismiss()
-                            onCreate(trimmed)
-                        }
-                    },
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
                 ) {
-                    Text(text = stringResource(Res.string.create))
+                    TextButton(onClick = onDismiss) {
+                        Text(text = stringResource(Res.string.cancel))
+                    }
+                    TextButton(
+                        enabled = name.isNotBlank(),
+                        onClick = {
+                            val trimmed = name.trim()
+                            if (trimmed.isNotEmpty()) {
+                                onDismiss()
+                                onCreate(trimmed)
+                            }
+                        },
+                    ) {
+                        Text(text = stringResource(Res.string.create))
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismiss) {
-                    Text(text = stringResource(Res.string.cancel))
-                }
-            },
-        )
+            }
+        }
+        if (glassReady) {
+            SheetSurface(content = content)
+        } else {
+            content()
+        }
     }
 }
 
