@@ -91,4 +91,4 @@
 2. 恢复某项时，同步删除本表对应行或在"现状"里更新。
 3. CLAUDE.md 的 Auto-Update Rule 照常适用；本表是其"UI 收缩"维度的明细账。
 
-| 上游 2.7.0 自选应用图标（Liquid Glass/Old-school/Minimalism 亮暗/Pixel 五款） | **当前=临时恢复预览态**（2026-11-28 用户要求"打开看看",SettingScreen 1063-1100 在显） | `SettingScreen.kt` user_interface 组；组件侧 `expect/AppIcon.kt` + android/jvm actual | 2026-11-28 v2.7.0 合并时整块删除 → 同日用户要求预览临时恢复 | **去留待用户评估**:五款素材全是 SimpMusic 品牌,DuoMusic 品牌版未制作——定"收"则删 SettingScreen 块（expect/actual 代码可留可删）,定"留"则需换 DuoMusic 素材 |
+| 上游 2.7.0 自选应用图标（Liquid Glass/Old-school/Minimalism 亮暗/Pixel 五款） | `SHOW_APP_ICON_SETTINGS = false`（入口隐藏;预览网格选择器代码保留编译） | `SettingScreen.kt`（常量区+user_interface 组内行）;素材=上游 SimpMusic 品牌五款（2026-11-29 定案沿用上游,DuoMusic 重设计稿未采纳） | 2026-11-28 预览临时恢复 → 2026-11-29 入口再隐藏 | 素材齐备后改 `true` 即恢复（带预览网格）;expect/actual AppIcon 代码全保留 |

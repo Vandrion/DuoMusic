@@ -571,6 +571,11 @@ import java.time.format.DateTimeFormatter
 // (DataStore keys are never removed once shipped), the rest is gone.
 
 
+// App icon switcher hidden again (2026-11-29 owner call): upstream SimpMusic-brand artwork
+// stays for now; the DuoMusic redesign wasn't approved. The preview-grid picker code (SelectData
+// icons branch) stays compiled — flip this to true to restore the row with previews.
+private const val SHOW_APP_ICON_SETTINGS = false
+
 // "Devices" (login sync, QR sign-in handoff to desktop) hidden again (2026-11-29 owner call:
 // 暂时隐藏,桌面侧配对流程未就绪). The sync only carries YT/Spotify/Discord/Lastfm sign-ins,
 // no NetEase cookie. loginSync module/dialog/QrScanner/both VMs all stay compiled.
@@ -1014,8 +1019,13 @@ fun SettingScreen(
                         )
                         // Android only: the launcher entry is an activity-alias the app switches, and
                         // Desktop keeps its packaged icon, so there currentAppIcon() is null and the row is gone.
-                        // (2026-11-28 用户要求恢复预览:五款素材仍是 SimpMusic 品牌,观感评估后再定夺去留)
-                        val appIcon = remember { currentAppIcon() }
+                        // 2026-11-29 定案:沿用上游图标,入口暂时隐藏(预览网格代码保留,恢复改 true)。
+                        val appIcon =
+                            if (SHOW_APP_ICON_SETTINGS) {
+                                remember { currentAppIcon() }
+                            } else {
+                                null
+                            }
                         appIcon?.let { current ->
                             val appIconOptions =
                                 listOf(
