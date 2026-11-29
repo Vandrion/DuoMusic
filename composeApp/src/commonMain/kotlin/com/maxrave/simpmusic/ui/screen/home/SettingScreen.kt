@@ -2239,6 +2239,8 @@ fun SettingScreen(
                             DataStoreManager.AI_PROVIDER_GEMINI -> stringResource(Res.string.gemini)
                             DataStoreManager.AI_PROVIDER_DEEPSEEK -> stringResource(Res.string.deepseek)
                             DataStoreManager.AI_PROVIDER_ZHIPU -> stringResource(Res.string.zhipu)
+                            "anthropic" -> "Anthropic"
+                            "xai" -> "xAI (Grok)"
                             DataStoreManager.AI_PROVIDER_CUSTOM_OPENAI -> stringResource(Res.string.openai_api_compatible)
                             else -> stringResource(Res.string.unknown)
                         },
@@ -2251,22 +2253,22 @@ fun SettingScreen(
                                         // 全量供应商:固定三家(OpenAI/Gemini/智谱)+上游 9 家预设
                                         // (OpenRouter/Groq/DeepSeek/Mistral/xAI/Together/Fireworks/Cerebras/Anthropic)
                                         // +OpenAI 兼容自定义端点(2026-11-29 用户问「只有 4 家」后换掉 fork 硬编码 5 项)
+                                        // 用户定案 7 家(2026-11-29):OpenAI/Gemini/Anthropic/xAI/智谱/DeepSeek/自定义兼容
                                         listSelect =
                                             listOf(
                                                 (aiProvider == DataStoreManager.AI_PROVIDER_OPENAI) to
                                                     runBlocking { getString(Res.string.openai) },
                                                 (aiProvider == DataStoreManager.AI_PROVIDER_GEMINI) to
                                                     runBlocking { getString(Res.string.gemini) },
+                                                (aiProvider == "anthropic") to "Anthropic",
+                                                (aiProvider == "xai") to "xAI (Grok)",
                                                 (aiProvider == DataStoreManager.AI_PROVIDER_ZHIPU) to
                                                     runBlocking { getString(Res.string.zhipu) },
-                                            ) +
-                                                DataStoreManager.AI_PROVIDER_PRESETS.map { (key, name) ->
-                                                    (aiProvider == key) to name
-                                                } +
-                                                listOf(
-                                                    (aiProvider == DataStoreManager.AI_PROVIDER_CUSTOM_OPENAI) to
-                                                        runBlocking { getString(Res.string.openai_api_compatible) },
-                                                ),
+                                                (aiProvider == DataStoreManager.AI_PROVIDER_DEEPSEEK) to
+                                                    runBlocking { getString(Res.string.deepseek) },
+                                                (aiProvider == DataStoreManager.AI_PROVIDER_CUSTOM_OPENAI) to
+                                                    runBlocking { getString(Res.string.openai_api_compatible) },
+                                            ),
                                     ),
                                 confirm =
                                     runBlocking { getString(Res.string.change) } to { state ->
@@ -2275,8 +2277,10 @@ fun SettingScreen(
                                             buildMap {
                                                 put(runBlocking { getString(Res.string.openai) }, DataStoreManager.AI_PROVIDER_OPENAI)
                                                 put(runBlocking { getString(Res.string.gemini) }, DataStoreManager.AI_PROVIDER_GEMINI)
+                                                put("Anthropic", "anthropic")
+                                                put("xAI (Grok)", "xai")
                                                 put(runBlocking { getString(Res.string.zhipu) }, DataStoreManager.AI_PROVIDER_ZHIPU)
-                                                putAll(DataStoreManager.AI_PROVIDER_PRESETS.mapValues { it.value to it.key }.values.associate { (n, k) -> n to k })
+                                                put(runBlocking { getString(Res.string.deepseek) }, DataStoreManager.AI_PROVIDER_DEEPSEEK)
                                                 put(runBlocking { getString(Res.string.openai_api_compatible) }, DataStoreManager.AI_PROVIDER_CUSTOM_OPENAI)
                                             }
                                         viewModel.setAIProvider(
@@ -2325,6 +2329,8 @@ fun SettingScreen(
                         DataStoreManager.AI_PROVIDER_GEMINI -> AIHost.GEMINI.defaultModelId
                         DataStoreManager.AI_PROVIDER_DEEPSEEK -> AIHost.DEEPSEEK.defaultModelId
                         DataStoreManager.AI_PROVIDER_ZHIPU -> AIHost.ZHIPU.defaultModelId
+                        "anthropic" -> AIHost.ANTHROPIC.defaultModelId
+                        "xai" -> AIHost.XAI.defaultModelId
                         else -> AIHost.CUSTOM_OPENAI.defaultModelId
                     }
                 SettingItem(
