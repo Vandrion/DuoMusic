@@ -2248,37 +2248,39 @@ fun SettingScreen(
                                 title = runBlocking { getString(Res.string.ai_provider) },
                                 selectOne =
                                     SettingAlertState.SelectData(
+                                        // 全量供应商:固定三家(OpenAI/Gemini/智谱)+上游 9 家预设
+                                        // (OpenRouter/Groq/DeepSeek/Mistral/xAI/Together/Fireworks/Cerebras/Anthropic)
+                                        // +OpenAI 兼容自定义端点(2026-11-29 用户问「只有 4 家」后换掉 fork 硬编码 5 项)
                                         listSelect =
                                             listOf(
                                                 (aiProvider == DataStoreManager.AI_PROVIDER_OPENAI) to
                                                     runBlocking { getString(Res.string.openai) },
                                                 (aiProvider == DataStoreManager.AI_PROVIDER_GEMINI) to
                                                     runBlocking { getString(Res.string.gemini) },
-                                                (aiProvider == DataStoreManager.AI_PROVIDER_DEEPSEEK) to
-                                                    runBlocking { getString(Res.string.deepseek) },
                                                 (aiProvider == DataStoreManager.AI_PROVIDER_ZHIPU) to
                                                     runBlocking { getString(Res.string.zhipu) },
-                                                (aiProvider == DataStoreManager.AI_PROVIDER_CUSTOM_OPENAI) to
-                                                    runBlocking { getString(Res.string.openai_api_compatible) },
-                                            ),
+                                            ) +
+                                                DataStoreManager.AI_PROVIDER_PRESETS.map { (key, name) ->
+                                                    (aiProvider == key) to name
+                                                } +
+                                                listOf(
+                                                    (aiProvider == DataStoreManager.AI_PROVIDER_CUSTOM_OPENAI) to
+                                                        runBlocking { getString(Res.string.openai_api_compatible) },
+                                                ),
                                     ),
                                 confirm =
                                     runBlocking { getString(Res.string.change) } to { state ->
+                                        val selected = state.selectOne?.getSelected()
+                                        val keyByName =
+                                            buildMap {
+                                                put(runBlocking { getString(Res.string.openai) }, DataStoreManager.AI_PROVIDER_OPENAI)
+                                                put(runBlocking { getString(Res.string.gemini) }, DataStoreManager.AI_PROVIDER_GEMINI)
+                                                put(runBlocking { getString(Res.string.zhipu) }, DataStoreManager.AI_PROVIDER_ZHIPU)
+                                                putAll(DataStoreManager.AI_PROVIDER_PRESETS.mapValues { it.value to it.key }.values.associate { (n, k) -> n to k })
+                                                put(runBlocking { getString(Res.string.openai_api_compatible) }, DataStoreManager.AI_PROVIDER_CUSTOM_OPENAI)
+                                            }
                                         viewModel.setAIProvider(
-                                            when (state.selectOne?.getSelected()) {
-                                                runBlocking { getString(Res.string.openai) } -> DataStoreManager.AI_PROVIDER_OPENAI
-                                                runBlocking { getString(Res.string.gemini) } -> DataStoreManager.AI_PROVIDER_GEMINI
-                                                runBlocking { getString(Res.string.deepseek) } -> DataStoreManager.AI_PROVIDER_DEEPSEEK
-                                                runBlocking { getString(Res.string.zhipu) } -> DataStoreManager.AI_PROVIDER_ZHIPU
-                                                runBlocking {
-                                                    getString(
-                                                        Res.string.openai_api_compatible,
-                                                    )
-                                                },
-                                                -> DataStoreManager.AI_PROVIDER_CUSTOM_OPENAI
-
-                                                else -> DataStoreManager.AI_PROVIDER_OPENAI
-                                            },
+                                            keyByName[selected] ?: DataStoreManager.AI_PROVIDER_OPENAI,
                                         )
                                     },
                                 dismiss = runBlocking { getString(Res.string.cancel) },

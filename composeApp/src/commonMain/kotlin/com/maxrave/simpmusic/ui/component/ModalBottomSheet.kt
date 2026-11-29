@@ -2956,14 +2956,8 @@ fun NowPlayingBottomSheet(
                             onAddLyrics()
                         }
                     }
-                    if (onDeleteLyrics != null) {
-                        ActionButton(
-                            icon = SimpIcons.Delete,
-                            text = Res.string.delete_lyrics,
-                        ) {
-                            pendingDeleteLyrics = onDeleteLyrics
-                        }
-                    }
+                    // 删歌词入口撤下(2026-11-29 用户定案「功能去掉」);管线
+                    // (onDeleteLyrics/pendingDeleteLyrics/VM deleteLyrics/deleted_lyrics 表)保留休眠
                     Crossfade(targetState = setSleepTimerEnable) {
                         val sleepTimerState = uiState.sleepTimer
                         if (it) {
