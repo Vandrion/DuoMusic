@@ -61,17 +61,21 @@ fun Modifier.sourceSwitchGesture(
                         (longPressTimeout - (lastEventUptime - down.uptimeMillis)).coerceAtLeast(16L)
                     }
                 val event = withTimeoutOrNull(remaining) { awaitPointerEvent() }
-                if (event == null) {
-                    if (!longPressed && !moved) {
-                        longPressed = true
-                        // 长按专属即时震感(全局点击观察器按时长排除了长按,这里不受双重振动影响;
-                        // 取代原 LocalHapticFeedback.LongPress,受设置"触感反馈"与系统触摸振动开关共同管控)。
-                        // 比当前档位高一档的强调震动:长按弹菜单是低频关键动作,要更突出(用户 2026-09-24)
-                        HapticFeedback.tapEmphasized()
-                        onLongPress()
-                    }
-                    continue
+                // 显式计时判定:只要挂钟时间过了长按阈值就立即触发,不等事件静默——
+                // 真手指按住必然持续流 micro-move(模拟器 60Hz/真机 120Hz),事件一直来,
+                // 旧的"withTimeoutOrNull 超时=无事件"分支就永远走不到,长按失效(2026-11-29)
+                val nowUptime =
+                    event?.changes?.maxOfOrNull { it.uptimeMillis } ?: (lastEventUptime + remaining)
+                if (!longPressed && !moved && nowUptime - down.uptimeMillis >= longPressTimeout) {
+                    longPressed = true
+                    // 长按专属即时震感(全局点击观察器按时长排除了长按,这里不受双重振动影响;
+                    // 取代原 LocalHapticFeedback.LongPress,受设置"触感反馈"与系统触摸振动开关共同管控)。
+                    // 比当前档位高一档的强调震动:长按弹菜单是低频关键动作,要更突出(用户 2026-09-24)
+                    HapticFeedback.tapEmphasized()
+                    onLongPress()
+                    if (event == null) continue
                 }
+                if (event == null) continue
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                 lastEventUptime = change.uptimeMillis
                 if (!change.pressed) {

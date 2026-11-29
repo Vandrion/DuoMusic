@@ -571,10 +571,10 @@ import java.time.format.DateTimeFormatter
 // (DataStore keys are never removed once shipped), the rest is gone.
 
 
-// "Devices" (login sync, QR sign-in handoff to desktop) restored 2026-11-28 (owner call): the
-// duomusic:// protocol line shipped in v3.13.0, the phone-side entry goes live with it. The sync
-// only carries YT/Spotify/Discord/Lastfm sign-ins, no NetEase cookie.
-private const val SHOW_LOGIN_SYNC_SETTINGS = true
+// "Devices" (login sync, QR sign-in handoff to desktop) hidden again (2026-11-29 owner call:
+// 暂时隐藏,桌面侧配对流程未就绪). The sync only carries YT/Spotify/Discord/Lastfm sign-ins,
+// no NetEase cookie. loginSync module/dialog/QrScanner/both VMs all stay compiled.
+private const val SHOW_LOGIN_SYNC_SETTINGS = false
 
 @OptIn(
     ExperimentalMaterial3Api::class,
