@@ -553,7 +553,6 @@ DuoMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מא
     <string name="no_favorite_podcasts">אין פודקאסטים מועדפים</string>
     <string name="your_sp_dc_param_of_spotify_cookie">פרמטר ה-sp_dc של עוגיית ה-Spotify שלך</string>
     <string name="your_youtube_cookie">עוגיית ה-YouTube שלך</string>
-    <string name="your_discord_token">טוקן ה-Discord שלך</string>
     <string name="can_not_be_empty">לא יכול להיות ריק</string>
     <string name="processing">מעבד</string>
     <string name="website">אתר</string>
@@ -626,12 +625,6 @@ DuoMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מא
     <string name="no_charts_found">לא נמצאו תרשימים</string>
     <string name="desktop_webview_description">עקב המגבלות של Compose Multiplatform, איני יכול ליישם WebView במחשב שולחני.\nקרא את זה כדי ללמוד עוד כיצד להתחבר במחשב שולחני:\n</string>
     <string name="open_blog_post">פתח את פוסט הבלוג</string>
-    <string name="discord_integration">חיבור Discord</string>
-    <string name="log_in_to_discord">התחבר ל-Discord</string>
-    <string name="intro_login_to_discord">התחבר כדי להפעיל את תכונת הנוכחות העשירה של Discord</string>
-    <string name="enable_rich_presence">הפעל נוכחות עשירה</string>
-    <string name="rich_presence_info">הצג מידע על שסן המדיה בפרופיל ה-Diacord שלך</string>
-    <string name="log_out_from_discord">התנתק מ-Discord</string>
     <string name="lastfm_integration">Last.fm</string>
     <string name="log_in_to_lastfm">התחבר ל-Last.fm</string>
     <string name="log_out_from_lastfm">התנתק מ-Last.fm</string>
@@ -743,15 +736,6 @@ DuoMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מא
     <string name="audio_output_bluetooth">Bluetooth</string>
     <string name="audio_output_usb">אודיו USB</string>
     <string name="audio_output_hdmi">HDMI</string>
-    <string name="import_data">יבא פלייליסטים</string>
-    <string name="import_playlists_from_other_apps">יבא פלייליסטים מאפליקציה אחרת</string>
-    <string name="import_data_intro">ייבוא מביא פלייליסטים שהומרו מ-Spotify או מאפליקציית לקוח אחרת של YouTube Music.\nכלי המרה: https://www.simpmusic.org/tools\nב-DuoMusic, ניתן לייבא רק קבצי פלייליסט בפורמט שלנו</string>
-    <string name="import_reading_file">קורא קובץ…</string>
-    <string name="import_progress_songs">%1$d מתוך %2$d שירים</string>
-    <string name="import_result">נוצרו %1$d פלייליסטים ויובאו %2$d שירים.</string>
-    <string name="import_result_skipped">%1$d רשומות דולגו מכיוון שהשיר שלהן היה חסר בקובץ.</string>
-    <string name="import_failed">ייבוא נכשל</string>
-    <string name="import_invalid_file">הקובץ הזה הוא לא קובץ ייבוא תקין של DuoMusic. המר את הספרייה שלך ב-simpmsuic.org תחילה.</string>
     <string name="analytics">נתונים</string>
     <string name="select_all">בחר הכל</string>
     <string name="n_selected">%1$d נבחרו</string>

@@ -117,7 +117,6 @@ import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
 import com.maxrave.domain.data.model.librarysync.LibrarySyncProblem
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
-import com.maxrave.domain.repository.ImportProgress
 import com.maxrave.domain.utils.LocalResource
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
@@ -175,7 +174,6 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.AppLogDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.CreditDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.ThirdPartyLibrariesDestination
-import com.maxrave.simpmusic.ui.navigation.destination.login.DiscordLoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.NeteaseLoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LastfmLoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
@@ -184,7 +182,6 @@ import com.maxrave.simpmusic.ui.theme.md_theme_dark_primary
 import com.maxrave.simpmusic.ui.theme.parseThemeColorHex
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.utils.VersionManager
-import com.maxrave.simpmusic.viewModel.ImportViewModel
 import com.maxrave.simpmusic.viewModel.AiModelsState
 import com.maxrave.simpmusic.viewModel.SettingAlertState
 import com.maxrave.simpmusic.viewModel.SettingBasicAlertState
@@ -322,7 +319,6 @@ import simpmusic.composeapp.generated.resources.deepseek
 import simpmusic.composeapp.generated.resources.database
 import simpmusic.composeapp.generated.resources.default_models
 import simpmusic.composeapp.generated.resources.description_and_licenses
-import simpmusic.composeapp.generated.resources.discord_integration
 import simpmusic.composeapp.generated.resources.donation
 import simpmusic.composeapp.generated.resources.download_quality
 import simpmusic.composeapp.generated.resources.downloaded_cache
@@ -350,7 +346,6 @@ import simpmusic.composeapp.generated.resources.enable_liquid_glass_effect
 import simpmusic.composeapp.generated.resources.enable_liquid_glass_effect_description
 import simpmusic.composeapp.generated.resources.scroll_long_text
 import simpmusic.composeapp.generated.resources.scroll_long_text_description
-import simpmusic.composeapp.generated.resources.enable_rich_presence
 import simpmusic.composeapp.generated.resources.enable_scrobbling
 import simpmusic.composeapp.generated.resources.enable_sponsor_block
 import simpmusic.composeapp.generated.resources.enable_spotify_lyrics
@@ -370,15 +365,6 @@ import simpmusic.composeapp.generated.resources.haptic_feedback_light
 import simpmusic.composeapp.generated.resources.haptic_feedback_medium
 import simpmusic.composeapp.generated.resources.haptic_feedback_strong
 import simpmusic.composeapp.generated.resources.http
-import simpmusic.composeapp.generated.resources.import_data
-import simpmusic.composeapp.generated.resources.import_data_intro
-import simpmusic.composeapp.generated.resources.import_failed
-import simpmusic.composeapp.generated.resources.import_playlists_from_other_apps
-import simpmusic.composeapp.generated.resources.import_progress_songs
-import simpmusic.composeapp.generated.resources.import_reading_file
-import simpmusic.composeapp.generated.resources.import_result
-import simpmusic.composeapp.generated.resources.import_result_skipped
-import simpmusic.composeapp.generated.resources.intro_login_to_discord
 import simpmusic.composeapp.generated.resources.intro_login_to_lastfm
 import simpmusic.composeapp.generated.resources.intro_login_to_spotify
 import simpmusic.composeapp.generated.resources.invalid
@@ -388,8 +374,6 @@ import simpmusic.composeapp.generated.resources.invalid_language_code
 import simpmusic.composeapp.generated.resources.invalid_port
 import simpmusic.composeapp.generated.resources.keep_backups
 import simpmusic.composeapp.generated.resources.keep_backups_format
-import simpmusic.composeapp.generated.resources.keep_your_youtube_playlist_offline
-import simpmusic.composeapp.generated.resources.keep_your_youtube_playlist_offline_description
 import simpmusic.composeapp.generated.resources.kill_service_on_exit
 import simpmusic.composeapp.generated.resources.kill_service_on_exit_description
 import simpmusic.composeapp.generated.resources.language
@@ -402,7 +386,6 @@ import simpmusic.composeapp.generated.resources.limit_player_cache
 import simpmusic.composeapp.generated.resources.listening_history
 import simpmusic.composeapp.generated.resources.local_tracking_description
 import simpmusic.composeapp.generated.resources.local_tracking_title
-import simpmusic.composeapp.generated.resources.log_in_to_discord
 import simpmusic.composeapp.generated.resources.log_in_to_lastfm
 import simpmusic.composeapp.generated.resources.log_in_to_spotify
 import simpmusic.composeapp.generated.resources.netease
@@ -429,7 +412,6 @@ import simpmusic.composeapp.generated.resources.netease_quality_jyeffect
 import simpmusic.composeapp.generated.resources.netease_quality_sky
 import simpmusic.composeapp.generated.resources.netease_quality_jymaster
 import simpmusic.composeapp.generated.resources.log_out
-import simpmusic.composeapp.generated.resources.log_out_from_discord
 import simpmusic.composeapp.generated.resources.log_out_from_lastfm
 import simpmusic.composeapp.generated.resources.log_out_from_spotify
 import simpmusic.composeapp.generated.resources.log_out_warning
@@ -519,7 +501,6 @@ import simpmusic.composeapp.generated.resources.radio_audio_only_description
 import simpmusic.composeapp.generated.resources.requires_android_12
 import simpmusic.composeapp.generated.resources.restore_your_data
 import simpmusic.composeapp.generated.resources.restore_your_saved_data
-import simpmusic.composeapp.generated.resources.rich_presence_info
 import simpmusic.composeapp.generated.resources.save
 import simpmusic.composeapp.generated.resources.save_playback_state
 import simpmusic.composeapp.generated.resources.save_shuffle_and_repeat_mode
@@ -585,22 +566,10 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-// Discord Rich Presence is shelved (2026-09-20): the owner doesn't need the feature, so its
-// settings section is hidden. Everything behind it (login screen, SettingsViewModel state,
-// MediaServiceHandler RPC sender, kizzy module) stays compiled — flip this to true to restore
-// the section as-is.
-private const val SHOW_DISCORD_SETTINGS = false
-
 // "Backup downloaded data" deleted 2026-11-28 (owner call): downloads live in the private
 // SimpleCache and bloating backup zips with them isn't wanted. The DataStore key stays unused
 // (DataStore keys are never removed once shipped), the rest is gone.
 
-// "Import playlists" is being deleted 2026-11-28 (owner call): see SHOW_IMPORT_PLAYLIST_SETTINGS.
-
-// "Keep showing your YouTube playlist when offline" is hidden (2026-09-20): the owner asked for
-// it to go. The DataStore key, SettingsViewModel state/setter and the PlaylistRepositoryImpl
-// offline-fallback branch all stay compiled — flip this to true to restore the toggle as-is.
-private const val SHOW_KEEP_YOUTUBE_PLAYLIST_OFFLINE = false
 
 // "Devices" (login sync, QR sign-in handoff to desktop) restored 2026-11-28 (owner call): the
 // duomusic:// protocol line shipped in v3.13.0, the phone-side entry goes live with it. The sync
@@ -659,14 +628,6 @@ fun SettingScreen(
             }
         }
 
-    // Import playlists converted on the web. filePickerResult offers every file type, because a
-    // converted .json arrives with whatever MIME its source assigned it, and an application/json
-    // filter would hide it on some hosts.
-    // The launcher itself lives inside the SHOW_IMPORT_PLAYLIST_SETTINGS block below; the
-    // ViewModel/state stay here because the progress dialog at the bottom still consumes them.
-    val importViewModel: ImportViewModel = koinViewModel()
-    val importState by importViewModel.importState.collectAsStateWithLifecycle()
-
     // Open equalizer
     val resultLauncher = openEqResult(viewModel.getAudioSessionId())
 
@@ -693,7 +654,6 @@ fun SettingScreen(
     val downloadWifiOnly by viewModel.downloadWifiOnly.collectAsStateWithLifecycle()
     // "清除全部下载"描述的实时总容量(文件字节和,null=未量到)
     val downloadedFilesBytes by viewModel.downloadedFilesBytes.collectAsStateWithLifecycle()
-    val keepYoutubePlaylistOffline by viewModel.keepYouTubePlaylistOffline.collectAsStateWithLifecycle()
     val localTrackingEnabled by viewModel.localTrackingEnabled.collectAsStateWithLifecycle(initialValue = false)
     val playVideo by remember { viewModel.playVideoInsteadOfAudio.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val radioAudioOnly by remember { viewModel.radioAudioOnly.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
@@ -786,7 +746,6 @@ fun SettingScreen(
     val lastfmLoggedIn by viewModel.lastfmLoggedIn.collectAsStateWithLifecycle()
     val lastfmUsername by viewModel.lastfmUsername.collectAsStateWithLifecycle()
     val lastfmScrobbleEnabled by viewModel.lastfmScrobbleEnabled.collectAsStateWithLifecycle()
-    val richPresenceEnabled by viewModel.richPresenceEnabled.collectAsStateWithLifecycle()
 
     val crossfadeEnabled by viewModel.crossfadeEnabled.collectAsStateWithLifecycle()
     val crossfadeDuration by viewModel.crossfadeDuration.collectAsStateWithLifecycle()
@@ -1518,13 +1477,6 @@ fun SettingScreen(
                     subtitle = stringResource(Res.string.play_explicit_content_description),
                     switch = (explicitContentEnabled to { viewModel.setExplicitContentEnabled(it) }),
                 )
-                if (SHOW_KEEP_YOUTUBE_PLAYLIST_OFFLINE) {
-                    SettingItem(
-                        title = stringResource(Res.string.keep_your_youtube_playlist_offline),
-                        subtitle = stringResource(Res.string.keep_your_youtube_playlist_offline_description),
-                        switch = (keepYoutubePlaylistOffline to { viewModel.setKeepYouTubePlaylistOffline(it) }),
-                    )
-                }
                 SettingItem(
                     title = stringResource(Res.string.send_back_listening_data_to_google),
                     subtitle =
@@ -2494,43 +2446,6 @@ fun SettingScreen(
                 )
             }
         }
-        if (SHOW_DISCORD_SETTINGS) {
-            item(key = "discord") {
-                val discordLoggedIn by viewModel.discordLoggedIn.collectAsStateWithLifecycle()
-                val richPresenceEnabled by viewModel.richPresenceEnabled.collectAsStateWithLifecycle()
-                SettingGroup(title = stringResource(Res.string.discord_integration)) {
-                    SettingItem(
-                        title =
-                            if (discordLoggedIn) {
-                                stringResource(Res.string.log_out_from_discord)
-                            } else {
-                                stringResource(Res.string.log_in_to_discord)
-                            },
-                        subtitle =
-                            if (discordLoggedIn) {
-                                stringResource(Res.string.logged_in)
-                            } else {
-                                stringResource(Res.string.intro_login_to_discord)
-                            },
-                        onClick = {
-                            if (discordLoggedIn) {
-                                viewModel.confirmLogOut(
-                                    confirmLabel = runBlocking { getString(Res.string.log_out_from_discord) },
-                                ) { viewModel.logOutDiscord() }
-                            } else {
-                                navController.navigate(DiscordLoginDestination)
-                            }
-                        },
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.enable_rich_presence),
-                        subtitle = stringResource(Res.string.rich_presence_info),
-                        switch = (richPresenceEnabled to { viewModel.setDiscordRichPresenceEnabled(it) }),
-                        isEnable = discordLoggedIn,
-                    )
-                }
-            }
-        }
         // Hidden entirely when the build carries no Last.fm credentials — a FOSS build, or a full
         // build whose local.properties has no key.
         if (viewModel.lastfmAvailable) {
@@ -3347,12 +3262,6 @@ fun SettingScreen(
         scrollState = settingListState,
         modifier = Modifier.padding(top = innerPadding.calculateTopPadding(), bottom = DesktopMiniPlayerClearance),
     )
-    importState?.let { progress ->
-        ImportProgressDialog(
-            progress = progress,
-            onDismiss = importViewModel::dismiss,
-        )
-    }
     val showLoadingDialog by viewModel.showLoadingDialog.collectAsStateWithLifecycle()
     if (showLoadingDialog.first) {
         LoadingDialog(
@@ -4374,92 +4283,6 @@ private val NETEASE_QUALITY_OPTIONS =
         "STANDARD" to Res.string.netease_quality_standard,
     )
 
-@Composable
-private fun ImportProgressDialog(
-    progress: ImportProgress,
-    onDismiss: () -> Unit,
-) {
-    val finished = progress is ImportProgress.Success || progress is ImportProgress.Error
-    AlertDialog(
-        onDismissRequest = { if (finished) onDismiss() },
-        modifier = Modifier.hapticTapFeedback(),
-        properties =
-            DialogProperties(
-                dismissOnBackPress = finished,
-                dismissOnClickOutside = finished,
-            ),
-        title = {
-            Text(
-                text =
-                    stringResource(
-                        if (progress is ImportProgress.Error) Res.string.import_failed else Res.string.import_data,
-                    ),
-                style = typo().titleSmall,
-            )
-        },
-        text = {
-            Column {
-                when (progress) {
-                    is ImportProgress.Preparing -> {
-                        Text(
-                            text = stringResource(Res.string.import_reading_file),
-                            style = typo().bodyMedium,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-
-                    is ImportProgress.Importing -> {
-                        Text(
-                            text = stringResource(Res.string.import_progress_songs, progress.processed, progress.total),
-                            style = typo().bodyMedium,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        LinearProgressIndicator(
-                            progress = {
-                                if (progress.total > 0) progress.processed.toFloat() / progress.total else 0f
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-
-                    is ImportProgress.Success -> {
-                        Text(
-                            text =
-                                stringResource(
-                                    Res.string.import_result,
-                                    progress.result.playlistsCreated,
-                                    progress.result.songsImported,
-                                ),
-                            style = typo().bodyMedium,
-                        )
-                        if (progress.result.skippedEntries > 0) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = stringResource(Res.string.import_result_skipped, progress.result.skippedEntries),
-                                style = typo().bodySmall,
-                            )
-                        }
-                    }
-
-                    is ImportProgress.Error -> {
-                        Text(
-                            text = progress.message,
-                            style = typo().bodyMedium,
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            if (finished) {
-                TextButton(onClick = onDismiss) {
-                    Text(text = stringResource(Res.string.ok))
-                }
-            }
-        },
-    )
-}
 // ----------------------------------------------------------------------------
 // 网易云音质选择(feat/netease-source)
 // ----------------------------------------------------------------------------

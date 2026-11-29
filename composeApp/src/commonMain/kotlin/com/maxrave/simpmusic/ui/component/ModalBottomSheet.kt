@@ -135,7 +135,6 @@ import com.maxrave.data.io.readLocalImageBytes
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.utils.toSongEntity
-import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.PlaylistEntity
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.source.MusicSource
@@ -415,7 +414,6 @@ import simpmusic.composeapp.generated.resources.update_playlist
 import simpmusic.composeapp.generated.resources.warning
 import simpmusic.composeapp.generated.resources.yes
 import simpmusic.composeapp.generated.resources.your_netease_playlists
-import simpmusic.composeapp.generated.resources.your_discord_token
 import simpmusic.composeapp.generated.resources.your_playlists
 import simpmusic.composeapp.generated.resources.your_sp_dc_param_of_spotify_cookie
 import simpmusic.composeapp.generated.resources.your_youtube_cookie
@@ -2022,7 +2020,6 @@ fun NowPlayingBottomSheet(
     if (addToAPlaylist) {
         AddToPlaylistModalBottomSheet(
             isBottomSheetVisible = true,
-            listLocalPlaylist = uiState.listLocalPlaylist,
             listYouTubePlaylist = uiState.listYouTubePlaylist,
             listNeteasePlaylist = uiState.listNeteasePlaylist,
             youTubeLoadFailed = uiState.youTubePlaylistsFailed,
@@ -2032,9 +2029,6 @@ fun NowPlayingBottomSheet(
                 viewModel.setSongEntity(song)
             },
             onDismiss = { addToAPlaylist = false },
-            onClick = {
-                viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToPlaylist(it.id))
-            },
             onYTPlaylistClick = {
                 viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToYouTubePlaylist(it.browseId))
             },
@@ -3699,7 +3693,6 @@ fun SleepTimerBottomSheet(
 // 三点菜单"添加到歌单"的本地歌单分区下线(2026-09-20,用户定):只留云端歌单(按歌曲来源
 // 互斥)+ 列表顶部"新建歌单"直接建云端歌单并塞入这首歌。管线保留,恢复改 true。
 // 登记:docs/HIDDEN_FEATURES.md
-private const val SHOW_LOCAL_PLAYLIST_SECTION = false
 
 /**
  * 云盘歌曲匹配弹窗(2026-10-11):搜索曲库目标 → 点选确认 → /cloud/user/song/match。
@@ -3921,7 +3914,6 @@ private fun CloudMatchCandidateRow(
 @Composable
 fun AddToPlaylistModalBottomSheet(
     isBottomSheetVisible: Boolean,
-    listLocalPlaylist: List<LocalPlaylistEntity>,
     // null=尚未拉取(多选弹窗加载中):不闪"未找到"空态;拉完空列表=真没有,才显示空态
     listYouTubePlaylist: List<PlaylistsResult>?,
     listNeteasePlaylist: List<PlaylistsResult>? = null,
@@ -3933,7 +3925,6 @@ fun AddToPlaylistModalBottomSheet(
     videoId: String? = null,
     // 多选批量建单:非空优先于 videoId(单曲路径不传,行为不变)
     videoIds: List<String> = emptyList(),
-    onClick: (LocalPlaylistEntity) -> Unit,
     onYTPlaylistClick: (PlaylistsResult) -> Unit,
     onNeteasePlaylistClick: (PlaylistsResult) -> Unit = {},
     onDismiss: () -> Unit,
@@ -3976,10 +3967,10 @@ fun AddToPlaylistModalBottomSheet(
     val selectionHasYouTube =
         (videoId != null && videoId.toLongOrNull() == null) ||
             videoIds.any { it.toLongOrNull() == null }
-    // 0 = SimpMusic local(已下线,常量门控), 1 = YouTube Music account, 2 = NetEase account.
+    // 0 = SimpMusic local(已删除), 1 = YouTube Music account, 2 = NetEase account.
     var selectedLibrary by remember {
         mutableStateOf(
-            if (selectionHasNetease && !selectionHasYouTube) 2 else if (SHOW_LOCAL_PLAYLIST_SECTION && !selectionHasNetease && !selectionHasYouTube) 0 else 1,
+            if (selectionHasNetease && !selectionHasYouTube) 2 else 1,
         )
     }
     if (showCreatePlaylistDialog) {
@@ -4196,14 +4187,6 @@ fun AddToPlaylistModalBottomSheet(
                                     .background(Color.Transparent),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            if (SHOW_LOCAL_PLAYLIST_SECTION) {
-                                Chip(
-                                    isAnimated = false,
-                                    isSelected = selectedLibrary == 0,
-                                    text = stringResource(Res.string.your_playlists),
-                                    onClick = { selectedLibrary = 0 },
-                                )
-                            }
                             if (visibleYouTubePlaylists.isNotEmpty()) {
                                 Chip(
                                     isAnimated = false,
@@ -4269,8 +4252,7 @@ fun AddToPlaylistModalBottomSheet(
                             2 -> neteaseCookie.isNotBlank()
                             else -> false
                         }
-                    if (((SHOW_LOCAL_PLAYLIST_SECTION && listLocalPlaylist.isEmpty() && selectedLibrary == 0) ||
-                        (listYouTubePlaylist != null && visibleYouTubePlaylists.isEmpty() && selectedLibrary == 1) ||
+                    if (((listYouTubePlaylist != null && visibleYouTubePlaylists.isEmpty() && selectedLibrary == 1) ||
                         (listNeteasePlaylist != null && visibleNeteasePlaylists.isEmpty() && selectedLibrary == 2)
                     ) && !canCreateInSelectedLibrary
                     ) {
@@ -4357,58 +4339,6 @@ fun AddToPlaylistModalBottomSheet(
                                                     text = playlist.title,
                                                     style = typo().labelSmall,
                                                     color = rememberSurfaceDarkColors().content,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            } else if (SHOW_LOCAL_PLAYLIST_SECTION) {
-                                LazyColumn {
-                                    items(listLocalPlaylist) { playlist ->
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(vertical = 3.dp)
-                                                    .clickable(
-                                                        enabled = playlist.tracks?.contains(videoId) != true,
-                                                        onClick = {
-                                                            onClick(playlist)
-                                                            hideModalBottomSheet()
-                                                        },
-                                                    ),
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.padding(12.dp).align(Alignment.CenterStart),
-                                            ) {
-                                                Crossfade(targetState = playlist.tracks?.contains(videoId) == true) {
-                                                    if (it) {
-                                                        Image(
-                                                            imageVector = SimpIcons.Done,
-                                                            contentDescription = "",
-                                                            colorFilter = ColorFilter.tint(rememberSurfaceDarkColors().content),
-                                                        )
-                                                    } else {
-                                                        Image(
-                                                            imageVector = SimpIcons.PlaylistAdd,
-                                                            contentDescription = "",
-                                                            colorFilter = ColorFilter.tint(rememberSurfaceDarkColors().content),
-                                                        )
-                                                    }
-                                                }
-                                                Spacer(modifier = Modifier.width(10.dp))
-                                                Text(
-                                                    text = playlist.title,
-                                                    style = typo().labelSmall,
-                                                    color =
-                                                        if (playlist.tracks?.contains(videoId) ==
-                                                            true
-                                                        ) {
-                                                            rememberSurfaceDarkColors().disabled
-                                                        } else {
-                                                            rememberSurfaceDarkColors().content
-                                                        },
                                                 )
                                             }
                                         }
@@ -5278,15 +5208,12 @@ sealed class DevLogInType {
 
     data object YouTube : DevLogInType()
 
-    data object Discord : DevLogInType()
-
     data object NetEase : DevLogInType()
 
     suspend fun getTitle(): String =
         when (this) {
             is Spotify -> getString(Res.string.your_sp_dc_param_of_spotify_cookie)
             is YouTube -> getString(Res.string.your_youtube_cookie)
-            is Discord -> getString(Res.string.your_discord_token)
             is NetEase -> getString(Res.string.netease_dev_login_title)
         }
 }

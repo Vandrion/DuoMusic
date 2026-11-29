@@ -162,30 +162,12 @@ fun LibraryCollectionScreen(
     // 永久取消,之后全部 switchSource 静默不执行(2026-10-28 真机"切不到网易"根因)
     sharedViewModel: SharedViewModel = koinInject(),
 ) {
-    val pageType = runCatching { LibraryChipType.valueOf(type) }.getOrDefault(LibraryChipType.LOCAL_PLAYLIST)
-    val localPlaylists by viewModel.yourLocalPlaylist.collectAsStateWithLifecycle()
-    val collections by viewModel.favoritePlaylist.collectAsStateWithLifecycle()
-    val podcasts by viewModel.favoritePodcasts.collectAsStateWithLifecycle()
-    var showCreatePlaylist by remember { mutableStateOf(false) }
+    // 路由参数只认 DOWNLOADED_PLAYLIST(本地歌单/收藏三分支已删,2026-11-29 清理);
+    // 未知值落下载管理
+    val pageType = runCatching { LibraryChipType.valueOf(type) }.getOrDefault(LibraryChipType.DOWNLOADED_PLAYLIST)
+    // 下载管理页:行数据走 dynamicPlaylistViewModel 的常驻实时流,无需装载
 
-    LaunchedEffect(pageType) {
-        when (pageType) {
-            LibraryChipType.LOCAL_PLAYLIST -> viewModel.getLocalPlaylist()
-            LibraryChipType.FAVORITE_PLAYLIST -> viewModel.getPlaylistFavorite()
-            // 下载管理页:行数据走 dynamicPlaylistViewModel 的常驻实时流,无需装载
-            LibraryChipType.FAVORITE_PODCAST -> viewModel.getFavoritePodcasts()
-            else -> Unit
-        }
-    }
-
-    val title =
-        when (pageType) {
-            LibraryChipType.LOCAL_PLAYLIST -> stringResource(Res.string.playlists)
-            LibraryChipType.FAVORITE_PLAYLIST -> stringResource(Res.string.favorite)
-            LibraryChipType.DOWNLOADED_PLAYLIST -> stringResource(Res.string.downloaded)
-            LibraryChipType.FAVORITE_PODCAST -> stringResource(Res.string.library_podcasts)
-            else -> stringResource(Res.string.playlists)
-        }
+    val title = stringResource(Res.string.downloaded)
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -210,27 +192,6 @@ fun LibraryCollectionScreen(
                 bottom = 0.dp,
             )
         when (pageType) {
-            LibraryChipType.LOCAL_PLAYLIST -> {
-                GridLibraryPlaylist(
-                    navController = navController,
-                    contentPadding = contentPadding,
-                    data = localPlaylists,
-                    emptyText = Res.string.no_playlists_added,
-                    createNewPlaylist = { showCreatePlaylist = true },
-                    onReload = viewModel::getLocalPlaylist,
-                )
-            }
-
-            LibraryChipType.FAVORITE_PLAYLIST -> {
-                GridLibraryPlaylist(
-                    navController = navController,
-                    contentPadding = contentPadding,
-                    data = collections,
-                    emptyText = Res.string.no_favorite_playlists,
-                    onReload = viewModel::getPlaylistFavorite,
-                )
-            }
-
             LibraryChipType.DOWNLOADED_PLAYLIST -> {
                 DownloadedManagementBody(
                     topPadding = contentPadding.calculateTopPadding(),
@@ -241,28 +202,9 @@ fun LibraryCollectionScreen(
                 )
             }
 
-            LibraryChipType.FAVORITE_PODCAST -> {
-                GridLibraryPlaylist(
-                    navController = navController,
-                    contentPadding = contentPadding,
-                    data = podcasts,
-                    emptyText = Res.string.no_favorite_podcasts,
-                    onReload = viewModel::getFavoritePodcasts,
-                )
-            }
-
             else -> Unit
         }
     }
-
-
-    if (showCreatePlaylist) {
-        CreateLocalPlaylistSheet(
-            viewModel = viewModel,
-            onDismiss = { showCreatePlaylist = false },
-        )
-    }
-
 }
 
 /**
@@ -995,65 +937,6 @@ internal enum class DownloadedSection {
     Cached,
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CreateLocalPlaylistSheet(
-    viewModel: LibraryViewModel,
-    onDismiss: () -> Unit,
-) {
-    var title by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val close = {
-        scope.launch {
-            sheetState.hide()
-            onDismiss()
-        }
-    }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Color.Transparent,
-        contentColor = Color.Transparent,
-        dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
-    ) {
-        Card(
-            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Card(
-                    modifier = Modifier.width(60.dp).height(4.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.outline),
-                    shape = RoundedCornerShape(50),
-                ) {}
-                Spacer(modifier = Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text(text = stringResource(Res.string.playlist_name)) },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                )
-                TextButton(
-                    onClick = {
-                        if (title.isBlank()) {
-                            viewModel.makeToast(runBlocking { getString(Res.string.playlist_name_cannot_be_empty) })
-                        } else {
-                            viewModel.createPlaylist(title)
-                            close()
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(text = stringResource(Res.string.create))
-                }
-            }
-        }
-    }
-}
 
 // 搜索归一与命中判定已收编 ui/utils/SearchNormalize.kt(matchesQuery 全仓共用,2026-11-03)
 

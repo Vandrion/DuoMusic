@@ -889,7 +889,6 @@ fun ArtistScreen(
                         isBottomSheetVisible = true,
                         // 本地分区按政策隐藏(此前传 localPlaylists 但组件不渲染,弹窗实际为空);
                         // 2026-09-24 多选路径接云端分区,与单曲弹窗同款
-                        listLocalPlaylist = emptyList(),
                         listYouTubePlaylist = youTubePlaylists,
                         listNeteasePlaylist = neteasePlaylists,
                         youTubeLoadFailed = youTubeLoadFailedState,
@@ -897,7 +896,6 @@ fun ArtistScreen(
                         onRetryCloudPlaylists = { selectionViewModel.loadCloudPlaylists() },
                         videoIds = selectedIds,
                         onDismiss = { showSelectionAddToPlaylist = false },
-                        onClick = {},
                         onYTPlaylistClick = { playlist ->
                             selectionViewModel.addToYouTubePlaylist(playlist.browseId, selectedIds)
                             selectionState.exit()

@@ -14,7 +14,7 @@
 
 | 功能 | 隐藏方式 | 位置 | 时间/提交 | 恢复方法 |
 | --- | --- | --- | --- | --- |
-| Discord 集成整个设置区（登录行 + Rich Presence 开关） | `SHOW_DISCORD_SETTINGS = false` | `SettingScreen.kt`（常量区） | 2026-09-20, d00110e8 | 常量改 `true`。登录路由/VM 状态/RPC sender/kizzy 模块全保留 |
+| Discord 集成（设置区 + 登录路由 + Rich Presence 全链） | **已物理删除**（2026-11-29 用户清理拍板）：设置块/SettingsVM+LogInVM+SharedVM 的 Discord 状态/App.kt discord-auth 深链/DiscordLogin 两屏+Destination/DevLogInType.Discord/android+jvm 双 handler 的 RichPresence 块/expect-actual discordRepository 参数链/domain DiscordRepository+data Impl/DiscordSession 模型/DataStore discordToken+discordSession+richPresenceEnabled 三键/:kizzy :discord 两 gradle 模块目录/BuildKonfig discordClientId/11 条 strings(8 locale) 全链清除 | 原散布 20+ 文件 | 2026-09-20 隐藏 → 2026-11-29 删净 | 无需恢复；回溯 2026-11-29 前的 git 历史 |
 | "备份已下载数据"开关（下载缓存并入备份 zip） | **已物理删除**（2026-11-29，用户清理拍板：UI 行/VM 状态/`backupNative` 三端 `includeDownloaded` 参数与分支/AutoBackupWorker 同链/DataStore 键 core cfc0210b 全链清除） | 原 `SettingScreen.kt` 常量区 | 2026-09-20 隐藏 → 2026-11-29 删净 | 无需恢复；备份 zip 从此恒不含下载数据（与隐藏期实际行为一致） |
 | "导入播放列表"（从 Spotify/其它 YT 客户端迁移歌单） | `SHOW_IMPORT_PLAYLIST_SETTINGS = false` | `SettingScreen.kt`（常量区；行 + 工具链接说明文本 + 文件选择 launcher 一并门控） | 2026-09-20 | 常量改 `true`。`ImportViewModel`/进度弹窗/解析管线全保留 |
 | "离线时继续展示您的 YouTube 播放列表"（`keep_your_youtube_playlist_offline`） | `SHOW_KEEP_YOUTUBE_PLAYLIST_OFFLINE = false` | `SettingScreen.kt`（常量区，紧随导入播放列表门控） | 2026-09-20 | 常量改 `true`。DataStore 键/`setKeepYouTubePlaylistOffline`/`PlaylistRepositoryImpl` 离线回读分支全保留 |

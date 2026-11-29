@@ -30,7 +30,6 @@ import com.maxrave.domain.repository.AccountRepository
 import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.ArtistRepository
 import com.maxrave.domain.repository.CacheRepository
-import com.maxrave.domain.repository.DiscordRepository
 import com.maxrave.domain.repository.LibrarySyncRepository
 import com.maxrave.domain.data.model.librarysync.LibrarySyncState
 import com.maxrave.domain.repository.CommonRepository
@@ -104,7 +103,6 @@ class SettingsViewModel(
     private val artistRepository: ArtistRepository,
     private val lyricsRomanizerRepository: LyricsRomanizerRepository,
     private val sharedViewModel: SharedViewModel,
-    private val discordRepository: DiscordRepository,
     private val librarySyncRepository: LibrarySyncRepository,
 ) : BaseViewModel() {
     private val databasePath: String? = commonRepository.getDatabasePath()
@@ -251,11 +249,6 @@ class SettingsViewModel(
     private val _explicitContentEnabled = MutableStateFlow(false)
     val explicitContentEnabled: StateFlow<Boolean> = _explicitContentEnabled
 
-    private val _discordLoggedIn = MutableStateFlow(false)
-    val discordLoggedIn: StateFlow<Boolean> = _discordLoggedIn
-
-    private val _richPresenceEnabled = MutableStateFlow(false)
-    val richPresenceEnabled: StateFlow<Boolean> = _richPresenceEnabled
 
     /**
      * False in a FOSS build, and in a full build with no API key in `local.properties`. The whole
@@ -272,9 +265,6 @@ class SettingsViewModel(
 
     private val _lastfmScrobbleEnabled = MutableStateFlow(false)
     val lastfmScrobbleEnabled: StateFlow<Boolean> = _lastfmScrobbleEnabled
-
-    private val _keepYouTubePlaylistOffline = MutableStateFlow<Boolean>(false)
-    val keepYouTubePlaylistOffline: StateFlow<Boolean> = _keepYouTubePlaylistOffline
 
     private val _downloadQuality = MutableStateFlow<String?>(null)
     val downloadQuality: StateFlow<String?> = _downloadQuality
@@ -389,11 +379,8 @@ class SettingsViewModel(
             dataStoreManager.getString(LYRICS_BACKGROUND_PULSE_KEY).collect { _lyricsBackgroundPulse.value = it == DataStoreManager.TRUE }
         }
         getExplicitContentEnabled()
-        getDiscordLoggedIn()
-        getDiscordRichPresenceEnabled()
         getLastfmSession()
         getLastfmScrobbleEnabled()
-        getKeepYouTubePlaylistOffline()
         getDownloadQuality()
         getVideoDownloadQuality()
         getFileDownloadSettings()
@@ -576,21 +563,6 @@ class SettingsViewModel(
         }
     }
 
-    private fun getKeepYouTubePlaylistOffline() {
-        viewModelScope.launch {
-            dataStoreManager.keepYouTubePlaylistOffline.collect { keep ->
-                _keepYouTubePlaylistOffline.value = keep == DataStoreManager.TRUE
-            }
-        }
-    }
-
-    fun setKeepYouTubePlaylistOffline(keep: Boolean) {
-        viewModelScope.launch {
-            dataStoreManager.setKeepYouTubePlaylistOffline(keep)
-            getKeepYouTubePlaylistOffline()
-        }
-    }
-
     private fun getCrossfadeEnabled() {
         viewModelScope.launch {
             dataStoreManager.crossfadeEnabled.collect { enabled ->
@@ -718,14 +690,6 @@ class SettingsViewModel(
         if (queued > 0) makeToast(formatString(Res.string.smart_downloads_downloading, queued))
     }
 
-    private fun getDiscordLoggedIn() {
-        viewModelScope.launch {
-            discordRepository.loggedIn.collect { loggedIn ->
-                _discordLoggedIn.value = loggedIn
-            }
-        }
-    }
-
     private fun getLastfmSession() {
         viewModelScope.launch {
             dataStoreManager.lastfmSessionKey.collect { key ->
@@ -742,8 +706,6 @@ class SettingsViewModel(
     fun logOutLastfm() {
         viewModelScope.launch {
             dataStoreManager.setLastfmSession(sessionKey = "", username = "")
-            // Scrobbling is gated on the session, so logging out must clear it here — the same
-            // teardown setSpotifyLogIn and logOutDiscord already do. Doing it from the Settings
             // row instead only works if the user happens to open Settings and scroll to that row.
             dataStoreManager.setLastfmScrobbleEnabled(false)
         }
@@ -760,34 +722,6 @@ class SettingsViewModel(
     fun setLastfmScrobbleEnabled(enabled: Boolean) {
         viewModelScope.launch {
             dataStoreManager.setLastfmScrobbleEnabled(enabled)
-        }
-    }
-
-    fun logOutDiscord() {
-        viewModelScope.launch {
-            discordRepository.logout()
-            // Turn Rich Presence off on logout: without a token it can't run, and leaving the flag on
-            // would both strand the user (the toggle greys out when logged out) and let the player keep
-            // a dead RPC alive (issue #2157). The existing richPresenceEnabled collector refreshes the UI.
-            dataStoreManager.setRichPresenceEnabled(false)
-            delay(100)
-            getDiscordLoggedIn()
-        }
-    }
-
-    private fun getDiscordRichPresenceEnabled() {
-        viewModelScope.launch {
-            dataStoreManager.richPresenceEnabled.collect { enabled ->
-                _richPresenceEnabled.value = enabled == DataStoreManager.TRUE
-            }
-        }
-    }
-
-    fun setDiscordRichPresenceEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            dataStoreManager.setRichPresenceEnabled(enabled)
-            delay(100)
-            getDiscordRichPresenceEnabled()
         }
     }
 

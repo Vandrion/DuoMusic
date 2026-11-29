@@ -1734,7 +1734,6 @@ fun NowPlayingScreenContent(
 
         AddToPlaylistModalBottomSheet(
             isBottomSheetVisible = true,
-            listLocalPlaylist = uiState.listLocalPlaylist,
             listYouTubePlaylist = uiState.listYouTubePlaylist,
             listNeteasePlaylist = uiState.listNeteasePlaylist,
             youTubeLoadFailed = uiState.youTubePlaylistsFailed,
@@ -1744,10 +1743,6 @@ fun NowPlayingScreenContent(
                 viewModel.setSongEntity(null)
             },
             onDismiss = { showAddToPlaylistDirectly = false },
-            onClick = { playlist ->
-                viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToPlaylist(playlist.id))
-                showAddToPlaylistDirectly = false
-            },
             onYTPlaylistClick = { playlist ->
                 viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToYouTubePlaylist(playlist.browseId))
                 showAddToPlaylistDirectly = false

@@ -1564,7 +1564,6 @@ fun PlaylistScreen(
                     val neteaseLoadFailedState by selectionViewModel.neteasePlaylistsFailed.collectAsStateWithLifecycle()
                     AddToPlaylistModalBottomSheet(
                         isBottomSheetVisible = true,
-                        listLocalPlaylist = localPlaylists,
                         listYouTubePlaylist = youTubePlaylists,
                         listNeteasePlaylist = neteasePlaylists,
                         youTubeLoadFailed = youTubeLoadFailedState,
@@ -1572,10 +1571,6 @@ fun PlaylistScreen(
                         onRetryCloudPlaylists = { selectionViewModel.loadCloudPlaylists() },
                         videoIds = selectedIds,
                         onDismiss = { showSelectionAddToPlaylist = false },
-                        onClick = { playlist ->
-                        selectionViewModel.addToPlaylist(playlist.id, selectedIds)
-                        selectionState.exit()
-                        },
                         onYTPlaylistClick = { playlist ->
                         selectionViewModel.addToYouTubePlaylist(playlist.browseId, selectedIds)
                         selectionState.exit()

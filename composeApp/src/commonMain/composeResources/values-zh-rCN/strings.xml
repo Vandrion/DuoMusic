@@ -511,7 +511,6 @@
     <string name="no_favorite_podcasts">还没有收藏的播客</string>
     <string name="your_sp_dc_param_of_spotify_cookie">您的 Spotify Cookie 中的 sp_dc 参数</string>
     <string name="your_youtube_cookie">您的 YouTube Cookie</string>
-    <string name="your_discord_token">您的 Discord 令牌</string>
     <string name="can_not_be_empty">不能为空</string>
     <string name="processing">正在处理</string>
     <string name="website">网站</string>
@@ -573,12 +572,6 @@
     <string name="desktop_webview_description">受 Compose 的多平台限制，目前无法在桌面端实现 WebView。\n
 请参阅此处，了解如何在桌面端进行登录：\n</string>
     <string name="open_blog_post">打开博客文章</string>
-    <string name="discord_integration">Discord 集成</string>
-    <string name="log_in_to_discord">登录 Discord</string>
-    <string name="intro_login_to_discord">登录以启用 Discord Rich Presence</string>
-    <string name="enable_rich_presence">启用 Rich Presence</string>
-    <string name="rich_presence_info">在 Discord 个人资料上显示媒体会话信息</string>
-    <string name="log_out_from_discord">登出 Discord</string>
     <string name="log_in_to_lastfm">登录到 Last.fm</string>
     <string name="log_out_from_lastfm">登出 Last.fm</string>
     <string name="log_out_confirm_message">您必须重新登录才能使用此功能。</string>
@@ -638,13 +631,6 @@
     <string name="listen_to_downloaded">收听已下载的音乐</string>
     <string name="playing_on_device">正在 %1$s 上播放</string>
     <string name="not_available_while_casting">投屏时不可用</string>
-    <string name="import_data">导入播放列表</string>
-    <string name="import_reading_file">正在读取文件…</string>
-    <string name="import_progress_songs">%1$d 首歌曲中的 %2$d 首</string>
-    <string name="import_result">已创建 %1$d 个歌单，导入 %2$d 首歌曲。</string>
-    <string name="import_result_skipped">已跳过 %1$d 个条目（文件中缺少对应歌曲）。</string>
-    <string name="import_failed">导入失败</string>
-    <string name="import_invalid_file">此文件不是一个有效的 DuoMusic 导入文件。请先在 simpmusic.org 转换您的库。</string>
     <string name="extract_source">提取来源</string>
     <string name="crop_cover">裁剪封面</string>
     <string name="radio_audio_only">电台仅播放音频</string>
@@ -779,8 +765,6 @@
     <string name="bpm">BPM</string>
     <string name="key">调性</string>
     <string name="scale">调式</string>
-    <string name="import_playlists_from_other_apps">从其他应用导入歌单</string>
-    <string name="import_data_intro">导入功能支持导入从 Spotify 或其他 YT Music 客户端应用转换而来的歌单。\n转换工具：https://www.simpmusic.org/tools\n在 DuoMusic 中只能导入本应用格式的歌单文件</string>
     <string name="analytics">听歌分析</string>
     <string name="select_all">全选</string>
     <string name="n_selected">已选 %1$d 项</string>
@@ -1396,10 +1380,6 @@
     <string name="lrclib">LRCLIB</string>
     <string name="better_lyrics">BetterLyrics</string>
     <string name="lyrics_sync_provider_footer">%1$s • %2$s</string>
-    <string name="discord_login_step_1">打开 Discord，允许 DuoMusic 展示你的正在收听内容。</string>
-    <string name="discord_login_step_2">完成授权后 DuoMusic 会自动重新打开。</string>
-    <string name="discord_open_authorize_page">打开 Discord</string>
-    <string name="discord_login_failed">无法登录 Discord，请重试。</string>
     <string name="analytics_hour_span">%1$s – %2$s</string>
     <string name="lt_default_server_name">The Meowery</string>
     <string name="lt_default_server_location">波兰 · Nyx 运营</string>

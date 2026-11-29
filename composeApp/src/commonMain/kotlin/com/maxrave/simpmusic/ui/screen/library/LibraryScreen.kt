@@ -112,13 +112,11 @@ import com.maxrave.simpmusic.extension.ultraThinBarStyle
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.Chip
-import com.maxrave.simpmusic.ui.component.CreateLocalPlaylistSheet
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.GridLibraryPlaylist
 import com.maxrave.simpmusic.ui.component.LibraryItem
 import com.maxrave.simpmusic.ui.component.LibraryItemState
 import com.maxrave.simpmusic.ui.component.LibraryItemType
-import com.maxrave.simpmusic.ui.component.LibraryTilingBox
 import com.maxrave.simpmusic.ui.component.taste.TasteCard
 import com.maxrave.simpmusic.ui.component.ListenTogetherIconButton
 import com.maxrave.simpmusic.ui.component.RippleIconButton
@@ -205,9 +203,6 @@ fun LibraryScreen(
     val youTubeAlbums by viewModel.youTubeAlbums.collectAsStateWithLifecycle()
     val followedYTArtists by viewModel.followedYTArtists.collectAsStateWithLifecycle()
     val listCanvasSong by viewModel.listCanvasSong.collectAsStateWithLifecycle()
-    val yourLocalPlaylist by viewModel.yourLocalPlaylist.collectAsStateWithLifecycle()
-    val favoritePlaylist by viewModel.favoritePlaylist.collectAsStateWithLifecycle()
-    val favoritePodcasts by viewModel.favoritePodcasts.collectAsStateWithLifecycle()
     val chartPlaylists by viewModel.chartPlaylists.collectAsStateWithLifecycle()
     val recentlyAdded by viewModel.recentlyAdded.collectAsStateWithLifecycle()
     val neteaseLoggedIn by viewModel.neteaseLoggedIn.collectAsStateWithLifecycle(initialValue = false)
@@ -271,7 +266,6 @@ fun LibraryScreen(
     // 列表尾部多 ~84dp 空白。现改为列表尾部活页脚 EndOfPage() 按实时底栏高度贴住
     // 迷你条(与歌单/专辑等详情页同款),列表 contentPadding.bottom 恒 0——底栏形变
     // 不再改列表滚动钳制几何,上报照旧全量放行(下载页实测贴底静置/往返零振荡)。
-    var showAddSheet by remember { mutableStateOf(false) }
 
 
     LaunchedEffect(nowPlaying) {
@@ -290,15 +284,6 @@ fun LibraryScreen(
     // 2026-10-28 顶栏改主页式常驻(头像+chips 一行,滚走只剩模糊条):高度恒定,
     // 收起/展开机制(标题行显隐/500ms 静默窗/回放/双轨高度)整体退役——高度不变
     // 则 contentPadding 不变,三轮振荡修复针对的反馈环从根上不存在了。
-    val openLibraryPlaylists = {
-        navController.navigate(LibraryCollectionDestination(LibraryChipType.LOCAL_PLAYLIST.name))
-    }
-    val openLibraryCollections = {
-        navController.navigate(LibraryCollectionDestination(LibraryChipType.FAVORITE_PLAYLIST.name))
-    }
-    val openLibraryPodcasts = {
-        navController.navigate(LibraryCollectionDestination(LibraryChipType.FAVORITE_PODCAST.name))
-    }
     val openLibraryDownloads = {
         navController.navigate(LibraryCollectionDestination(LibraryChipType.DOWNLOADED_PLAYLIST.name))
     }
@@ -571,76 +556,6 @@ fun LibraryScreen(
             // the filter back to YOUR_LIBRARY the moment it lands here.
             LibraryChipType.YOUTUBE_MIX_FOR_YOU -> Unit
 
-            LibraryChipType.LOCAL_PLAYLIST -> {
-                GridLibraryPlaylist(
-                    navController,
-                    innerPadding.copy(top = headerHeight, bottom = 0.dp),
-                    yourLocalPlaylist,
-                    onScrolling = tabScrolling,
-                    emptyText = Res.string.no_playlists_added,
-                    header = {
-                        LibrarySectionHeader(
-                            navController = navController,
-                            title = stringResource(Res.string.playlists),
-                            onOpenPlaylists = openLibraryPlaylists,
-                            onOpenCollections = openLibraryCollections,
-                            onOpenPodcasts = openLibraryPodcasts,
-                            onOpenDownloads = openLibraryDownloads,
-                        )
-                    },
-                    createNewPlaylist = {
-                        showAddSheet = true
-                    },
-                ) {
-                    viewModel.getLocalPlaylist()
-                }
-            }
-
-            LibraryChipType.FAVORITE_PLAYLIST -> {
-                GridLibraryPlaylist(
-                    navController,
-                    innerPadding.copy(top = headerHeight, bottom = 0.dp),
-                    favoritePlaylist,
-                    emptyText = Res.string.no_favorite_playlists,
-                    // 混源网格:网易来源的收藏条目带品牌角标
-                    onScrolling = tabScrolling,
-                    header = {
-                        LibrarySectionHeader(
-                            navController = navController,
-                            title = stringResource(Res.string.favorite),
-                            onOpenPlaylists = openLibraryPlaylists,
-                            onOpenCollections = openLibraryCollections,
-                            onOpenPodcasts = openLibraryPodcasts,
-                            onOpenDownloads = openLibraryDownloads,
-                        )
-                    },
-                ) {
-                    viewModel.getPlaylistFavorite()
-                }
-            }
-
-            LibraryChipType.FAVORITE_PODCAST -> {
-                GridLibraryPlaylist(
-                    navController,
-                    innerPadding.copy(top = headerHeight, bottom = 0.dp),
-                    favoritePodcasts,
-                    emptyText = Res.string.no_favorite_podcasts,
-                    onScrolling = tabScrolling,
-                    header = {
-                        LibrarySectionHeader(
-                            navController = navController,
-                            title = stringResource(Res.string.library_podcasts),
-                            onOpenPlaylists = openLibraryPlaylists,
-                            onOpenCollections = openLibraryCollections,
-                            onOpenPodcasts = openLibraryPodcasts,
-                            onOpenDownloads = openLibraryDownloads,
-                        )
-                    },
-                ) {
-                    viewModel.getFavoritePodcasts()
-                }
-            }
-
             LibraryChipType.CHART -> {
                 GridLibraryPlaylist(
                     navController,
@@ -662,12 +577,6 @@ fun LibraryScreen(
         }
     }
     val coroutineScope = rememberCoroutineScope()
-    if (showAddSheet) {
-        CreateLocalPlaylistSheet(
-            onDismiss = { showAddSheet = false },
-            onCreate = viewModel::createPlaylist,
-        )
-    }
     AnimatedContent(
         targetState = headerAtTop,
         transitionSpec = { fadeIn(tween(300)).togetherWith(fadeOut(tween(300))) },
@@ -902,7 +811,6 @@ fun LibraryScreen(
                 isBottomSheetVisible = true,
                 // 本地分区按政策隐藏(此前传 localPlaylists 但组件不渲染,弹窗实际为空);
                 // 2026-09-24 多选路径接云端分区,与单曲弹窗同款
-                listLocalPlaylist = emptyList(),
                 listYouTubePlaylist = youTubePlaylists,
                 listNeteasePlaylist = neteasePlaylists,
                 youTubeLoadFailed = youTubeLoadFailedState,
@@ -910,7 +818,6 @@ fun LibraryScreen(
                 onRetryCloudPlaylists = { selectionViewModel.loadCloudPlaylists() },
                 videoIds = selectedIds,
                 onDismiss = { showSelectionAddToPlaylist = false },
-                onClick = {},
                 onYTPlaylistClick = { playlist ->
                     selectionViewModel.addToYouTubePlaylist(playlist.browseId, selectedIds)
                     selectionState.exit()
@@ -995,27 +902,3 @@ private fun LibraryAccountButton(
 }
 
 
-@Composable
-private fun LibrarySectionHeader(
-    navController: NavController,
-    title: String,
-    onOpenPlaylists: () -> Unit,
-    onOpenCollections: () -> Unit,
-    onOpenPodcasts: () -> Unit,
-    onOpenDownloads: () -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        // 上游 2.7.0 新签名:预览卡体系。这些隐藏 chip 页(您的库遗留入口)无预览数据,
-        // 传 null 画空槽卡
-        LibraryTilingBox(
-            navController = navController,
-            overview = null,
-        )
-        Text(
-            text = title,
-            style = typo().titleMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(start = 10.dp, top = 10.dp, end = 10.dp, bottom = 4.dp),
-        )
-    }
-}
