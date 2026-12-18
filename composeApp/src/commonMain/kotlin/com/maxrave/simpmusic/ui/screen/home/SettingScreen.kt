@@ -731,7 +731,6 @@ fun SettingScreen(
     val skipDislikedSongs by viewModel.skipDislikedSongs.collectAsStateWithLifecycle()
     val pauseWhenMuted by viewModel.pauseWhenMuted.collectAsStateWithLifecycle()
     val resumeLongTracks by viewModel.resumeLongTracks.collectAsStateWithLifecycle()
-    val syncFollowToYouTube by viewModel.syncFollowToYouTube.collectAsStateWithLifecycle()
     val lyricsOffsetMs by viewModel.lyricsOffsetMs.collectAsStateWithLifecycle()
     val youtubeSubtitleLanguage by viewModel.youtubeSubtitleLanguage.collectAsStateWithLifecycle()
     val youtubeTranscriptForVideos by viewModel.youtubeTranscriptForVideos.collectAsStateWithLifecycle()
@@ -1569,53 +1568,6 @@ fun SettingScreen(
                         )
                     },
                 )
-                SettingItem(
-                    title = stringResource(Res.string.quality),
-                    subtitle = quality ?: "",
-                    smallSubtitle = true,
-                    onClick = {
-                        viewModel.setAlertData(
-                            SettingAlertState(
-                                title = runBlocking { getString(Res.string.quality) },
-                                selectOne =
-                                    SettingAlertState.SelectData(
-                                        listSelect =
-                                            QUALITY.items.map { item ->
-                                                (item.toString() == quality) to item.toString()
-                                            },
-                                    ),
-                                confirm =
-                                    runBlocking { getString(Res.string.change) } to { state ->
-                                        viewModel.changeQuality(state.selectOne?.getSelected())
-                                    },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
-                            ),
-                        )
-                    },
-                )
-                SettingItem(
-                    title = stringResource(Res.string.video_quality),
-                    subtitle = videoQuality ?: "",
-                    onClick = {
-                        viewModel.setAlertData(
-                            SettingAlertState(
-                                title = runBlocking { getString(Res.string.video_quality) },
-                                selectOne =
-                                    SettingAlertState.SelectData(
-                                        listSelect =
-                                            VIDEO_QUALITY.items.map { item ->
-                                                (item.toString() == videoQuality) to item.toString()
-                                            },
-                                    ),
-                                confirm =
-                                    runBlocking { getString(Res.string.change) } to { state ->
-                                        viewModel.changeVideoQuality(state.selectOne?.getSelected() ?: "")
-                                    },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
-                            ),
-                        )
-                    },
-                )
                 // 上游媒体音质页入口:按网络档(Wi-Fi/移动网络)分别定音/视频/下载音质,
                 // 与上面两行即时选择器并存——细粒度调节进页面,快捷切换留在本页
                 SettingItem(
@@ -1667,16 +1619,6 @@ fun SettingScreen(
                     onClick = { showBlockedContent = true },
                 )
                 SettingItem(
-                    title = stringResource(Res.string.sync_follow_to_youtube),
-                    subtitle = stringResource(Res.string.sync_follow_to_youtube_description),
-                    smallSubtitle = true,
-                    switch = (syncFollowToYouTube to { viewModel.setSyncFollowToYouTube(it) }),
-                    // 写 YT 账号需要会话:未登录时该行禁用。关存储标志不在这里做——
-                    // 属于登出本身(SettingsViewModel.setUsedAccount / logOutAllYouTube),
-                    // 无论设置页开没开都会执行。
-                    isEnable = loggedIn == DataStoreManager.TRUE,
-                )
-                SettingItem(
                     title = stringResource(Res.string.play_explicit_content),
                     subtitle = stringResource(Res.string.play_explicit_content_description),
                     switch = (explicitContentEnabled to { viewModel.setExplicitContentEnabled(it) }),
@@ -1690,11 +1632,6 @@ fun SettingScreen(
                         ),
                     smallSubtitle = true,
                     switch = (sendData to { viewModel.setSendBackToGoogle(it) }),
-                )
-                SettingItem(
-                    title = stringResource(Res.string.offline_only),
-                    subtitle = stringResource(Res.string.offline_only_description),
-                    switch = (offlineOnly to { viewModel.setOfflineOnly(it) }),
                 )
                 SettingItem(
                     title = stringResource(Res.string.secure_dns),
@@ -2028,12 +1965,6 @@ fun SettingScreen(
         }
         item(key = "playback") {
             SettingGroup(title = stringResource(Res.string.playback)) {
-                SettingItem(
-                    title = stringResource(Res.string.skip_disliked_songs),
-                    subtitle = stringResource(Res.string.skip_disliked_songs_description),
-                    smallSubtitle = true,
-                    switch = (skipDislikedSongs to { viewModel.setSkipDislikedSongs(it) }),
-                )
                 SettingItem(
                     title = stringResource(Res.string.pause_when_muted),
                     subtitle = stringResource(Res.string.pause_when_muted_description),
@@ -2853,61 +2784,6 @@ fun SettingScreen(
             SettingGroup(title = stringResource(Res.string.download_settings_section)) {
                 // 文件式下载(2026-10):统一三档音质(旧 downloadQuality/neteaseDownloadQuality
                 // 两项已删,值经 audioDownloadQuality 读时惰性迁移)
-                SettingItem(
-                    // 2026-10-01 对齐网易在线音质:8 档同款(含 VIP 档),网易直传降级链兜底,
-                    // YT 折 itag;旧 HIGH 值读时归一 EXHIGH
-                    title = stringResource(Res.string.download_audio_quality),
-                    subtitle =
-                        NETEASE_QUALITY_OPTIONS[audioDownloadQuality]?.let { stringResource(it) }
-                            ?: stringResource(Res.string.netease_quality_exhigh),
-                    smallSubtitle = true,
-                    onClick = {
-                        viewModel.setAlertData(
-                            SettingAlertState(
-                                title = runBlocking { getString(Res.string.download_audio_quality) },
-                                selectOne =
-                                    SettingAlertState.SelectData(
-                                        listSelect =
-                                            NETEASE_QUALITY_OPTIONS.entries.map { (key, res) ->
-                                                (key == audioDownloadQuality) to runBlocking { getString(res) }
-                                            },
-                                    ),
-                                confirm =
-                                    runBlocking { getString(Res.string.change) } to { state ->
-                                        val label = state.selectOne?.getSelected()
-                                        NETEASE_QUALITY_OPTIONS.entries
-                                            .firstOrNull { runBlocking { getString(it.value) } == label }
-                                            ?.key
-                                            ?.let { viewModel.setAudioDownloadQuality(it) }
-                                    },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
-                            ),
-                        )
-                    },
-                )
-                SettingItem(
-                    title = stringResource(Res.string.video_download_quality),
-                    subtitle = videoDownloadQuality ?: "",
-                    onClick = {
-                        viewModel.setAlertData(
-                            SettingAlertState(
-                                title = runBlocking { getString(Res.string.video_download_quality) },
-                                selectOne =
-                                    SettingAlertState.SelectData(
-                                        listSelect =
-                                            VIDEO_QUALITY.items.map { item ->
-                                                (item.toString() == videoDownloadQuality) to item.toString()
-                                            },
-                                    ),
-                                confirm =
-                                    runBlocking { getString(Res.string.change) } to { state ->
-                                        viewModel.setVideoDownloadQuality(state.selectOne?.getSelected() ?: "")
-                                    },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
-                            ),
-                        )
-                    },
-                )
                 SettingItem(
                     title = stringResource(Res.string.download_file_name_format),
                     subtitle =

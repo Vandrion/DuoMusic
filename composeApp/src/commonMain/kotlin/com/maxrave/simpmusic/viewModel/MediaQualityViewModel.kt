@@ -43,7 +43,7 @@ class MediaQualityViewModel(
 
     init {
         viewModelScope.launch { dataStoreManager.quality.collect { _audio.value = QUALITY.normalize(it) } }
-        viewModelScope.launch { dataStoreManager.downloadQuality.collect { _audioDownload.value = QUALITY.normalize(it) } }
+        viewModelScope.launch { dataStoreManager.audioDownloadQuality.collect { _audioDownload.value = QUALITY.normalize(it) } }
         viewModelScope.launch {
             dataStoreManager.getString(NetworkPrefs.MOBILE_QUALITY).collect {
                 _audioMobile.value = it?.takeIf { label -> label.isNotEmpty() }?.let(QUALITY::normalize).orEmpty()
@@ -65,7 +65,7 @@ class MediaQualityViewModel(
     }
 
     fun setAudioDownload(label: String) {
-        viewModelScope.launch { dataStoreManager.setDownloadQuality(label) }
+        viewModelScope.launch { dataStoreManager.setAudioDownloadQuality(label) }
     }
 
     fun setVideo(label: String) {
