@@ -216,6 +216,16 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.simpmusic.aiservice.AIHost
+import simpmusic.composeapp.generated.resources.skip_ai_artists
+import simpmusic.composeapp.generated.resources.skip_ai_artists_description
+import simpmusic.composeapp.generated.resources.sync_follow_to_youtube
+import simpmusic.composeapp.generated.resources.sync_follow_to_youtube_description
+import simpmusic.composeapp.generated.resources.skip_disliked_songs
+import simpmusic.composeapp.generated.resources.skip_disliked_songs_description
+import simpmusic.composeapp.generated.resources.pause_when_muted
+import simpmusic.composeapp.generated.resources.pause_when_muted_description
+import simpmusic.composeapp.generated.resources.resume_long_tracks
+import simpmusic.composeapp.generated.resources.resume_long_tracks_description
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.app_icon_close_warning
 import simpmusic.composeapp.generated.resources.app_icon_liquid_glass
@@ -721,6 +731,7 @@ fun SettingScreen(
     val skipDislikedSongs by viewModel.skipDislikedSongs.collectAsStateWithLifecycle()
     val pauseWhenMuted by viewModel.pauseWhenMuted.collectAsStateWithLifecycle()
     val resumeLongTracks by viewModel.resumeLongTracks.collectAsStateWithLifecycle()
+    val syncFollowToYouTube by viewModel.syncFollowToYouTube.collectAsStateWithLifecycle()
     val lyricsOffsetMs by viewModel.lyricsOffsetMs.collectAsStateWithLifecycle()
     val youtubeSubtitleLanguage by viewModel.youtubeSubtitleLanguage.collectAsStateWithLifecycle()
     val youtubeTranscriptForVideos by viewModel.youtubeTranscriptForVideos.collectAsStateWithLifecycle()
@@ -1636,6 +1647,12 @@ fun SettingScreen(
                     switch = (radioAudioOnly to { viewModel.setRadioAudioOnly(it) }),
                 )
                 SettingItem(
+                    title = stringResource(Res.string.skip_ai_artists),
+                    subtitle = stringResource(Res.string.skip_ai_artists_description),
+                    smallSubtitle = true,
+                    switch = (skipAiArtists to { viewModel.setSkipAiArtists(it) }),
+                )
+                SettingItem(
                     title = stringResource(Res.string.blocked_songs_and_artists),
                     subtitle =
                         listOfNotNull(
@@ -1648,6 +1665,16 @@ fun SettingScreen(
                         ).joinToString(", ").ifEmpty { stringResource(Res.string.blocked_none) },
                     smallSubtitle = true,
                     onClick = { showBlockedContent = true },
+                )
+                SettingItem(
+                    title = stringResource(Res.string.sync_follow_to_youtube),
+                    subtitle = stringResource(Res.string.sync_follow_to_youtube_description),
+                    smallSubtitle = true,
+                    switch = (syncFollowToYouTube to { viewModel.setSyncFollowToYouTube(it) }),
+                    // 写 YT 账号需要会话:未登录时该行禁用。关存储标志不在这里做——
+                    // 属于登出本身(SettingsViewModel.setUsedAccount / logOutAllYouTube),
+                    // 无论设置页开没开都会执行。
+                    isEnable = loggedIn == DataStoreManager.TRUE,
                 )
                 SettingItem(
                     title = stringResource(Res.string.play_explicit_content),
@@ -2001,6 +2028,24 @@ fun SettingScreen(
         }
         item(key = "playback") {
             SettingGroup(title = stringResource(Res.string.playback)) {
+                SettingItem(
+                    title = stringResource(Res.string.skip_disliked_songs),
+                    subtitle = stringResource(Res.string.skip_disliked_songs_description),
+                    smallSubtitle = true,
+                    switch = (skipDislikedSongs to { viewModel.setSkipDislikedSongs(it) }),
+                )
+                SettingItem(
+                    title = stringResource(Res.string.pause_when_muted),
+                    subtitle = stringResource(Res.string.pause_when_muted_description),
+                    smallSubtitle = true,
+                    switch = (pauseWhenMuted to { viewModel.setPauseWhenMuted(it) }),
+                )
+                SettingItem(
+                    title = stringResource(Res.string.resume_long_tracks),
+                    subtitle = stringResource(Res.string.resume_long_tracks_description),
+                    smallSubtitle = true,
+                    switch = (resumeLongTracks to { viewModel.setResumeLongTracks(it) }),
+                )
                 // Under Playback rather than Audio because that whole group sits inside an
                 // Android-only branch — "Open system equalizer" is an Android feature — and this
                 // one is on both platforms: mpv's `af` chain on Desktop, an AudioProcessor in the

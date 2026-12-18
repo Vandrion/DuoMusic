@@ -487,6 +487,7 @@ class SettingsViewModel(
         getLastfmScrobbleEnabled()
         getListenBrainzSession()
         getCombineLocalAndYouTubeLiked()
+        getSyncFollowToYouTube()
         getDownloadQuality()
         getVideoDownloadQuality()
         getFileDownloadSettings()
@@ -568,6 +569,32 @@ class SettingsViewModel(
                 dataStoreManager.setVideoDownloadQuality(quality)
             }
             getVideoDownloadQuality()
+        }
+    }
+
+
+    // fork:上游「关注同步到 YouTube」——开启后存量+后续关注镜像到 YT 账号;关闭只停镜像不取关
+    private var _syncFollowToYouTube: MutableStateFlow<Boolean> = MutableStateFlow(false)
+    val syncFollowToYouTube: StateFlow<Boolean> = _syncFollowToYouTube
+
+    fun getSyncFollowToYouTube() {
+        viewModelScope.launch {
+            dataStoreManager.syncFollowToYouTube.collect {
+                _syncFollowToYouTube.emit(it == DataStoreManager.TRUE)
+            }
+        }
+    }
+
+    fun setSyncFollowToYouTube(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.setSyncFollowToYouTube(enabled)
+            // 开启是对整个资料库的表态:开启前已关注的歌手也要镜像,否则永远到不了账号。
+            // 关闭时故意不取关——停止镜像不等于要求撤销。
+            if (enabled) {
+                // 静默执行。唯一的 toast 在艺人页的关注按钮上(用户在那等着看效果);
+                // 设置页的开关不该对用户没盯着看的后台扫描出声。
+                artistRepository.syncFollowedArtistsToYouTube().collect { }
+            }
         }
     }
 
