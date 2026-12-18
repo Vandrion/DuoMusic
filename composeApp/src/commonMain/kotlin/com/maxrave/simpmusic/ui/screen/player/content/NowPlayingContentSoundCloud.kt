@@ -538,23 +538,6 @@ private fun NowPlayingSoundCloudLayout(
                         tint = if (state.screenData.lyricsData != null) colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
                         onClick = onOpenLyrics,
                     )
-                    // The other styles' add-to-YouTube-Liked (signed in only, a tick once liked).
-                    // 2026-11-17 曾按"与红心重复"删过,用户复看后定案加回(删后角标区显得
-                    // 光秃)——语义=加入"已喜欢"播放列表,与红心的喜欢状态联动。
-                    if (state.isUserLoggedIn) {
-                        RoundButtonSurface(
-                            backdrop = backdrop,
-                            size = 40.dp,
-                            onClick = actions.onAddToYouTubeLiked,
-                        ) {
-                            YouTubeLikedGlyph(
-                                liked = state.likeStatus,
-                                pending = state.youTubeLikePending,
-                                videoId = state.videoId,
-                                tint = colors.onSurface,
-                            )
-                        }
-                    }
                     CornerIconButton(
                         backdrop = backdrop,
                         icon = SimpIcons.PlaylistAdd,

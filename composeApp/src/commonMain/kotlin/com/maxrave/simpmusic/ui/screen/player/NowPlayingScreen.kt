@@ -774,7 +774,6 @@ fun NowPlayingScreenContent(
         .collectAsStateWithLifecycle(initialValue = false)
     val likeStatus by sharedViewModel.likeStatus.collectAsStateWithLifecycle()
     val isDislikePending by sharedViewModel.isDislikePending.collectAsStateWithLifecycle()
-    val isYouTubeLikePending by sharedViewModel.isYouTubeLikePending.collectAsStateWithLifecycle()
 
     // Which Now Playing style renders the content layer (Settings → Now Playing style).
     val nowPlayingStyle by sharedViewModel
@@ -1275,8 +1274,6 @@ fun NowPlayingScreenContent(
             screenData = screenDataState,
             controllerState = controllerState,
             timelineFlow = sharedViewModel.timeline,
-            likeStatus = likeStatus == YouTubeLikeStatus.LIKE,
-            youTubeLikePending = isYouTubeLikePending,
             castState = castState,
             // MV:看 MV 语义即视频常显,不受"视频代替音频"设置门控
             shouldShowVideo = shouldShowVideo || isNeteaseMv ||

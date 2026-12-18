@@ -340,9 +340,6 @@ class NowPlayingContentState(
     // flow is the only timeline channel — the widgets that actually render position (the three
     // styles' playback controls, the Apple lyric strip's sweep) collect it inside themselves.
     val timelineFlow: StateFlow<TimeLine>,
-    val likeStatus: Boolean,
-    // The add-to-YouTube-Liked request is still waiting for YouTube.
-    val youTubeLikePending: Boolean,
     val castState: GenericCastState,
     val shouldShowVideo: Boolean,
     /** 当前歌曲是否来自网易；用于元数据加载前也能立即应用源特有 UI 规则。 */
@@ -473,8 +470,6 @@ class NowPlayingContentActions(
     val onToggleControls: () -> Unit,
     val onNavigateToArtist: () -> Unit,
     val onOpenListenTogether: () -> Unit,
-    /** Upstream: adds the track to the user's YouTube "Liked Music" (glyph button next to the heart). */
-    val onAddToYouTubeLiked: () -> Unit = {},
     /** 网易歌:打开评论列表弹窗(详情卡评论数点击) */
     val onShowNeteaseComments: () -> Unit = {},
 

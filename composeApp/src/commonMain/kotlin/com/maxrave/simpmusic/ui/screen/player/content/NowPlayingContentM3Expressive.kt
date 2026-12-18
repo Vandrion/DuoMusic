@@ -832,21 +832,6 @@ internal fun ExpressiveTrackInfoRow(
                 }
             }
         }
-        if (state.isUserLoggedIn) {
-            Spacer(modifier = Modifier.size(12.dp))
-            IconButton(
-                onClick = { actions.onAddToYouTubeLiked() },
-                shape = CircleShape,
-                colors =
-                    IconButtonDefaults.iconButtonColors(
-                        containerColor = colorScheme.surfaceContainerHigh,
-                        contentColor = colorScheme.onSurface,
-                    ),
-                modifier = Modifier.size(48.dp),
-            ) {
-                YouTubeLikedGlyph(liked = state.likeStatus, pending = state.youTubeLikePending, videoId = state.videoId)
-            }
-        }
         Spacer(modifier = Modifier.size(8.dp))
         // 播客节目由 SharedViewModel 分流到 A_DJ_1_ 资源赞。
         run {

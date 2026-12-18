@@ -1987,23 +1987,6 @@ internal fun NowPlayingTrackInfoRow(
                 }
             }
         }
-        if (state.isUserLoggedIn) {
-            Spacer(modifier = Modifier.size(16.dp))
-            IconButton(
-                modifier =
-                    Modifier
-                        .size(24.dp)
-                        .aspectRatio(1f)
-                        .clip(
-                            CircleShape,
-                        ),
-                onClick = {
-                    actions.onAddToYouTubeLiked()
-                },
-            ) {
-                YouTubeLikedGlyph(liked = state.likeStatus, pending = state.youTubeLikePending, videoId = state.videoId, tint = Color.White)
-            }
-        }
         Spacer(modifier = Modifier.size(12.dp))
         // 歌曲/节目互动区:红心在左、网易评论在右；节目红心由播放 VM 走资源赞。
         Row(

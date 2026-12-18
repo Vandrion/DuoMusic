@@ -106,7 +106,6 @@ import com.maxrave.simpmusic.ui.screen.player.content.CrossfadeLabel
 import com.maxrave.simpmusic.ui.screen.player.content.HandoverHalo
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentActions
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentState
-import com.maxrave.simpmusic.ui.screen.player.content.YouTubeLikedGlyph
 import com.maxrave.simpmusic.ui.screen.player.content.lineSwapSpec
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.typo
@@ -390,22 +389,6 @@ internal fun AppleMusicHeaderActions(
     ) {
         // Upstream: ⊕ YouTube-liked glyph (signed in only) — the same add-to-"Liked Music"
         // badge the other three styles carry beside their heart. Fork's heart below stays the
-        // like control (P0 single-heart); this one reflects YouTube's own answer directly.
-        if (state.isUserLoggedIn) {
-            // 40dp target around a 22dp glyph: a bare 22dp clickable is under half the Material
-            // minimum, on the row that gets tapped most.
-            Box(
-                modifier =
-                    Modifier
-                        .appleMusicPressInflate()
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .clickable { actions.onAddToYouTubeLiked() },
-                contentAlignment = Alignment.Center,
-            ) {
-                YouTubeLikedGlyph(liked = state.likeStatus, pending = state.youTubeLikePending, videoId = state.videoId, tint = Color.White)
-            }
-        }
         val likeBurst = rememberHeartBurstState()
         // 红心(星)=云端账号喜欢态;未登录源置灰,点击提示登录。
         // 图标 24dp=与同排评论/更多钮(AppleMusicGlyphButton 默认)视觉同大(2026-10-28 用户定案);
