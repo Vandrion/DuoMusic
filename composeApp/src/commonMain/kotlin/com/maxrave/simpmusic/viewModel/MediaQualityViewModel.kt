@@ -26,7 +26,7 @@ class MediaQualityViewModel(
     private val _audioMobile = MutableStateFlow("")
     val audioMobile: StateFlow<String> = _audioMobile
 
-    private val _audioDownload = MutableStateFlow(QUALITY.items.first().toString())
+    private val _audioDownload = MutableStateFlow("EXHIGH")
     val audioDownload: StateFlow<String> = _audioDownload
 
     private val _video = MutableStateFlow(VIDEO_QUALITY.items[1].toString())
@@ -43,7 +43,7 @@ class MediaQualityViewModel(
 
     init {
         viewModelScope.launch { dataStoreManager.quality.collect { _audio.value = QUALITY.normalize(it) } }
-        viewModelScope.launch { dataStoreManager.audioDownloadQuality.collect { _audioDownload.value = QUALITY.normalize(it) } }
+        viewModelScope.launch { dataStoreManager.audioDownloadQuality.collect { _audioDownload.value = it } }
         viewModelScope.launch {
             dataStoreManager.getString(NetworkPrefs.MOBILE_QUALITY).collect {
                 _audioMobile.value = it?.takeIf { label -> label.isNotEmpty() }?.let(QUALITY::normalize).orEmpty()

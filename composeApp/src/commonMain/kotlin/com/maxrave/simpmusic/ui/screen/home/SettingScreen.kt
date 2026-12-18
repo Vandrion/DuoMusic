@@ -4491,7 +4491,7 @@ internal fun SettingTopBar(
  * half-populated with no way to tell the user which half.
  */
 /** 网易音质 8 档(在线"音质"与"下载音质"共用,降序;值=NeteaseQuality name,直传取流) */
-private val NETEASE_QUALITY_OPTIONS =
+internal val NETEASE_QUALITY_OPTIONS =
     linkedMapOf(
         "JYMASTER" to Res.string.netease_quality_jymaster,
         "SKY" to Res.string.netease_quality_sky,

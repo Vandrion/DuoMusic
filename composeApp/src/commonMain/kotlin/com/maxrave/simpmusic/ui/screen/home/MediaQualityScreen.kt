@@ -150,8 +150,17 @@ fun MediaQualityScreen(
                 }
             }
             item(key = "audio_download") {
+                // fork:下载音质 = 网易在线音质同款 8 档(含 VIP 档),网易直传降级链兜底,YT 折 itag——
+                // 与旧「下载音质」行同梯,不用上游 YT 梯(档位对不上)
                 SettingGroup(title = stringResource(Res.string.media_quality_audio_download)) {
-                    AudioChoices(selected = audioDownload, onSelect = viewModel::setAudioDownload)
+                    NETEASE_QUALITY_OPTIONS.entries.forEach { (key, res) ->
+                        SettingItem(
+                            title = stringResource(res),
+                            subtitle = "",
+                            selected = audioDownload == key,
+                            onClick = { viewModel.setAudioDownload(key) },
+                        )
+                    }
                 }
             }
             item(key = "video_wifi") {
