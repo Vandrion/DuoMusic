@@ -1,5 +1,8 @@
 package com.maxrave.simpmusic.ui.screen.login
 
+import com.maxrave.simpmusic.ui.component.OfflineOnlyGate
+import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
+import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -192,6 +195,7 @@ fun SpotifyLoginScreen(
                 }
             } else {
                 // Android keeps the original WebView and its sign-in callback.
+                OfflineOnlyGate(onOpenDownloaded = { navController.navigate(LibraryDynamicPlaylistDestination(type = LibraryDynamicPlaylistType.Downloaded.toStringParams())) }) {
                 PlatformWebView(
                     state,
                     Config.SPOTIFY_LOG_IN_URL,
@@ -238,11 +242,12 @@ fun SpotifyLoginScreen(
                             } else {
                                 viewModel.makeToast(getStringBlocking(Res.string.login_failed))
                             }
+                }
                         }
                     }
                 }
+                } // OfflineOnlyGate
             }
-        }
 
         if (browserViewModel != null) loginOverlays()
 

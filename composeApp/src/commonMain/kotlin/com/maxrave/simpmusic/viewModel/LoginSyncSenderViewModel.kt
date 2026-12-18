@@ -139,6 +139,7 @@ class LoginSyncSenderViewModel(
         val choose = _uiState.value.step as? Step.Choose ?: return
         val services = _uiState.value.selected
         if (services.isEmpty()) return
+
         if (_uiState.value.pairedTo != null) return sendPaired(choose.desktop, services)
         step(Step.Sending)
         viewModelScope.launch {

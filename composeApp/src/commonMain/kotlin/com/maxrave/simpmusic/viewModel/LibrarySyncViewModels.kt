@@ -154,6 +154,7 @@ class LibrarySyncPhoneViewModel(
         viewModelScope.launch {
             try {
                 repository.pair()
+
                 // The paired status takes over the screen from here.
                 _step.value = Step.Scanning
             } catch (e: LibrarySyncException) {

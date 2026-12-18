@@ -38,7 +38,7 @@ import com.maxrave.simpmusic.extension.greyScale
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
 import com.maxrave.simpmusic.ui.theme.typo
-import java.text.Normalizer
+import androidx.compose.material3.RadioButton
 
 @Composable
 fun SettingItem(
@@ -50,6 +50,9 @@ fun SettingItem(
     onClick: (() -> Unit)? = null,
     switch: Pair<Boolean, ((Boolean) -> Unit)>? = null,
     otherView: @Composable (() -> Unit)? = null,
+    // One choice of a list shown on the page itself (Media quality): a radio at the end, picked with
+    // [onClick]. A choice may have no subtitle; only such rows drop the subtitle line.
+    selected: Boolean? = null,
 ) {
     // While Settings is searched, a row that answers nothing typed is not drawn at all; a group left
     // with no rows then folds itself away (SettingGroup).
@@ -117,8 +120,9 @@ fun SettingItem(
                     style = typo().labelMedium,
                     color = if (isEnable) MaterialTheme.colorScheme.onSurface else disabledContentColor,
                 )
-                // fork 契约:subtitle 为 null = 该行只有标题;上游的非空默认不采用
-                if (subtitle != null) {
+                // fork 契约:subtitle 为 null = 该行只有标题;上游的非空默认不采用。
+                // 上游语义并入:selected 行(radio)只有带非空副标题才显示副标题行
+                if (subtitle != null && (selected == null || subtitle.isNotEmpty())) {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = subtitle,
@@ -137,6 +141,14 @@ fun SettingItem(
                     Spacer(Modifier.height(16.dp))
                     it.invoke()
                 }
+            }
+            if (selected != null) {
+                Spacer(Modifier.width(10.dp))
+                RadioButton(
+                    selected = selected,
+                    onClick = onClick,
+                    enabled = isEnable,
+                )
             }
             if (switch != null) {
                 Spacer(Modifier.width(10.dp))
@@ -230,9 +242,11 @@ fun SettingGroup(
 val LocalSettingSearch = compositionLocalOf { "" }
 
 /** Lower case, accents dropped and đ read as d, so typing "loi bai hat" finds "Lời bài hát". */
+/** Canonical decomposition (NFD): java.text.Normalizer on Android and Desktop, Foundation on iOS. */
+internal expect fun normalizeNfd(text: String): String
+
 fun searchKey(text: String): String =
-    Normalizer
-        .normalize(text.lowercase(), Normalizer.Form.NFD)
+    normalizeNfd(text.lowercase())
         .replace(CombiningMarks, "")
         .replace('đ', 'd')
 

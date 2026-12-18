@@ -19,7 +19,7 @@ fun NavGraphBuilder.loginScreenGraph(
     hideBottomBar: () -> Unit,
     showBottomBar: () -> Unit,
 ) {
-    composable<LoginDestination> {
+    screen<LoginDestination> {
         LoginScreen(
             innerPadding = innerPadding,
             navController = navController,
@@ -28,7 +28,7 @@ fun NavGraphBuilder.loginScreenGraph(
         )
     }
 
-    composable<SpotifyLoginDestination> {
+    screen<SpotifyLoginDestination> {
         SpotifyLoginScreen(
             innerPadding = innerPadding,
             navController = navController,

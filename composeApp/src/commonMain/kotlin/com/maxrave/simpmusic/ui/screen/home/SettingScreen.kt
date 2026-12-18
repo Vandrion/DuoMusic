@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,7 +42,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,17 +63,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,14 +88,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.intl.Locale
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -105,12 +99,13 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.eygraber.uri.toKmpUri
+import com.maxrave.common.ITAG
 import com.maxrave.common.LIMIT_CACHE_SIZE
 import com.maxrave.common.QUALITY
+import com.maxrave.common.VIDEO_QUALITY
 import com.maxrave.common.SUPPORTED_LANGUAGE
 import com.maxrave.common.SUPPORTED_LOCATION
 import com.maxrave.common.SponsorBlockType
-import com.maxrave.common.VIDEO_QUALITY
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
 import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
@@ -138,22 +133,24 @@ import com.maxrave.simpmusic.expect.ui.isLyricsBlurSupported
 import com.maxrave.simpmusic.expect.ui.isWallpaperDynamicColorSupported
 import com.maxrave.simpmusic.expect.ui.openEqResult
 import com.maxrave.simpmusic.expect.ui.rememberLocalNetworkPermission
+import com.maxrave.simpmusic.extension.formatLocalTimestamp
 import com.maxrave.simpmusic.extension.barBlurStyle
 import com.maxrave.simpmusic.extension.bytesToMB
 import com.maxrave.simpmusic.extension.copy
 import com.maxrave.simpmusic.extension.displayString
 import com.maxrave.simpmusic.extension.isLanguageCode
-import com.maxrave.simpmusic.extension.isTwoLetterCode
 import com.maxrave.simpmusic.extension.isValidProxyHost
 import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.ActionButton
+import com.maxrave.simpmusic.ui.component.BlockedContentSheet
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.LoadingDialog
 import com.maxrave.simpmusic.ui.component.LanguageDropdownField
 import com.maxrave.simpmusic.ui.component.ModelIdDropdownField
 import com.maxrave.simpmusic.ui.component.LocalSettingSearch
+import com.maxrave.simpmusic.ui.component.LyricsSourcesSheet
 import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.SearchTextField
 import com.maxrave.simpmusic.ui.component.SettingGroup
@@ -162,6 +159,12 @@ import com.maxrave.simpmusic.ui.component.settingGroupBackground
 import com.maxrave.simpmusic.ui.component.SettingItem
 import com.maxrave.simpmusic.ui.component.languageDisplayName
 import com.maxrave.simpmusic.ui.component.searchKey
+import com.maxrave.simpmusic.ui.component.LiquidGlassLook
+import com.maxrave.simpmusic.ui.component.summary
+import com.maxrave.simpmusic.ui.theme.TextSize
+import com.maxrave.simpmusic.viewModel.BlockedContentViewModel
+import com.maxrave.simpmusic.viewModel.LyricsSourcesViewModel
+import kotlin.math.abs
 import com.maxrave.simpmusic.ui.component.settingShown
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.Close
@@ -208,12 +211,12 @@ import kotlinx.datetime.format.FormatStringsInDatetimeFormats
 import kotlinx.datetime.format.byUnicodePattern
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.simpmusic.aiservice.AIHost
 import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.netease_lyrics
 import simpmusic.composeapp.generated.resources.app_icon_close_warning
 import simpmusic.composeapp.generated.resources.app_icon_liquid_glass
 import simpmusic.composeapp.generated.resources.app_icon_minimalism_dark
@@ -227,6 +230,8 @@ import simpmusic.composeapp.generated.resources.app_icon_option_pixel
 import simpmusic.composeapp.generated.resources.app_icon_pixel
 import simpmusic.composeapp.generated.resources.app_icon_title
 import simpmusic.composeapp.generated.resources.base_url
+import simpmusic.composeapp.generated.resources.blocked_none
+import simpmusic.composeapp.generated.resources.blocked_songs_and_artists
 import simpmusic.composeapp.generated.resources.configured
 import simpmusic.composeapp.generated.resources.custom_base_url
 import simpmusic.composeapp.generated.resources.custom_base_url_message
@@ -234,8 +239,19 @@ import simpmusic.composeapp.generated.resources.custom_headers
 import simpmusic.composeapp.generated.resources.custom_headers_json
 import simpmusic.composeapp.generated.resources.custom_headers_message
 import simpmusic.composeapp.generated.resources.headers_json
+import simpmusic.composeapp.generated.resources.intro_login_to_listenbrainz
 import simpmusic.composeapp.generated.resources.invalid_json_format
 import simpmusic.composeapp.generated.resources.invalid_url_format
+import simpmusic.composeapp.generated.resources.library_artist_count
+import simpmusic.composeapp.generated.resources.liked_songs_count
+import simpmusic.composeapp.generated.resources.listenbrainz
+import simpmusic.composeapp.generated.resources.listenbrainz_scrobbling_info
+import simpmusic.composeapp.generated.resources.listenbrainz_token_empty
+import simpmusic.composeapp.generated.resources.listenbrainz_token_message
+import simpmusic.composeapp.generated.resources.listenbrainz_user_token
+import simpmusic.composeapp.generated.resources.log_in_to_listenbrainz
+import simpmusic.composeapp.generated.resources.log_out_from_listenbrainz
+import simpmusic.composeapp.generated.resources.lyrics_sources
 import simpmusic.composeapp.generated.resources.not_set
 import simpmusic.composeapp.generated.resources.about_us
 import simpmusic.composeapp.generated.resources.add_an_account
@@ -251,9 +267,7 @@ import simpmusic.composeapp.generated.resources.ai_model_list_unavailable
 import simpmusic.composeapp.generated.resources.ai_model_id
 import com.maxrave.simpmusic.ui.icon.Search
 import androidx.compose.ui.text.style.TextOverflow
-import simpmusic.composeapp.generated.resources.ai_model_id_required
 import simpmusic.composeapp.generated.resources.ai_provider
-import simpmusic.composeapp.generated.resources.anonymous
 import simpmusic.composeapp.generated.resources.app_log_settings_title
 import simpmusic.composeapp.generated.resources.app_log_settings_description
 import simpmusic.composeapp.generated.resources.app_name
@@ -271,22 +285,21 @@ import simpmusic.composeapp.generated.resources.auto_backup
 import simpmusic.composeapp.generated.resources.auto_backup_description
 import simpmusic.composeapp.generated.resources.auto_check_for_update
 import simpmusic.composeapp.generated.resources.auto_check_for_update_description
+import simpmusic.composeapp.generated.resources.text_size
+import simpmusic.composeapp.generated.resources.text_size_default
+import simpmusic.composeapp.generated.resources.text_size_large
+import simpmusic.composeapp.generated.resources.text_size_small
 import simpmusic.composeapp.generated.resources.auto_download_liked_songs
 import simpmusic.composeapp.generated.resources.auto_download_liked_songs_description
 import simpmusic.composeapp.generated.resources.backup
-import simpmusic.composeapp.generated.resources.backup_default_folder_name
 import simpmusic.composeapp.generated.resources.backup_description
 import simpmusic.composeapp.generated.resources.backup_location
 import simpmusic.composeapp.generated.resources.backup_location_default
-import simpmusic.composeapp.generated.resources.backup_downloaded
-import simpmusic.composeapp.generated.resources.backup_downloaded_description
 import simpmusic.composeapp.generated.resources.backup_frequency
 import simpmusic.composeapp.generated.resources.balance_media_loudness
-import simpmusic.composeapp.generated.resources.better_lyrics
 import simpmusic.composeapp.generated.resources.cancel
 import simpmusic.composeapp.generated.resources.animated_artwork_info
 import simpmusic.composeapp.generated.resources.canvas_info
-import simpmusic.composeapp.generated.resources.youtube_collection_sync_description
 import simpmusic.composeapp.generated.resources.categories_sponsor_block
 import simpmusic.composeapp.generated.resources.change
 import simpmusic.composeapp.generated.resources.change_language_warning
@@ -294,7 +307,6 @@ import simpmusic.composeapp.generated.resources.check_for_update
 import simpmusic.composeapp.generated.resources.checking
 import simpmusic.composeapp.generated.resources.clear
 import simpmusic.composeapp.generated.resources.clear_canvas_cache
-import simpmusic.composeapp.generated.resources.clear_downloaded_cache
 import simpmusic.composeapp.generated.resources.clear_listening_history
 import simpmusic.composeapp.generated.resources.clear_listening_history_confirm
 import simpmusic.composeapp.generated.resources.clear_listening_history_description
@@ -319,8 +331,6 @@ import simpmusic.composeapp.generated.resources.deepseek
 import simpmusic.composeapp.generated.resources.database
 import simpmusic.composeapp.generated.resources.default_models
 import simpmusic.composeapp.generated.resources.description_and_licenses
-import simpmusic.composeapp.generated.resources.donation
-import simpmusic.composeapp.generated.resources.download_quality
 import simpmusic.composeapp.generated.resources.downloaded_cache
 import simpmusic.composeapp.generated.resources.download_ai_tags
 import simpmusic.composeapp.generated.resources.download_ai_tags_description
@@ -344,6 +354,8 @@ import simpmusic.composeapp.generated.resources.enable_animated_artwork
 import simpmusic.composeapp.generated.resources.enable_canvas
 import simpmusic.composeapp.generated.resources.enable_liquid_glass_effect
 import simpmusic.composeapp.generated.resources.enable_liquid_glass_effect_description
+import simpmusic.composeapp.generated.resources.liquid_glass_clear
+import simpmusic.composeapp.generated.resources.liquid_glass_tinted
 import simpmusic.composeapp.generated.resources.scroll_long_text
 import simpmusic.composeapp.generated.resources.scroll_long_text_description
 import simpmusic.composeapp.generated.resources.enable_scrobbling
@@ -392,11 +404,8 @@ import simpmusic.composeapp.generated.resources.netease
 import simpmusic.composeapp.generated.resources.netease_account
 import simpmusic.composeapp.generated.resources.manage_your_netease_account
 import simpmusic.composeapp.generated.resources.netease_logout_warning
-import simpmusic.composeapp.generated.resources.log_in_to_netease
 import simpmusic.composeapp.generated.resources.log_out_from_netease
-import simpmusic.composeapp.generated.resources.intro_login_to_netease
 import simpmusic.composeapp.generated.resources.netease_quality
-import simpmusic.composeapp.generated.resources.netease_download_quality
 import simpmusic.composeapp.generated.resources.netease_play_report
 import simpmusic.composeapp.generated.resources.netease_play_report_description
 import simpmusic.composeapp.generated.resources.netease_unavailable_action
@@ -429,7 +438,6 @@ import simpmusic.composeapp.generated.resources.login_sync_android_title
 import simpmusic.composeapp.generated.resources.login_sync_desktop_description
 import simpmusic.composeapp.generated.resources.login_sync_desktop_title
 import simpmusic.composeapp.generated.resources.login_sync_section
-import simpmusic.composeapp.generated.resources.lrclib
 import simpmusic.composeapp.generated.resources.lyrics
 import simpmusic.composeapp.generated.resources.animated_lyrics_background
 import simpmusic.composeapp.generated.resources.animated_lyrics_background_description
@@ -471,7 +479,6 @@ import simpmusic.composeapp.generated.resources.now_playing_style_apple_music
 import simpmusic.composeapp.generated.resources.now_playing_style_soundcloud
 import simpmusic.composeapp.generated.resources.now_playing_style_m3_expressive
 import simpmusic.composeapp.generated.resources.now_playing_style_spotify
-import simpmusic.composeapp.generated.resources.ok
 import simpmusic.composeapp.generated.resources.open_system_equalizer
 import simpmusic.composeapp.generated.resources.openai
 import simpmusic.composeapp.generated.resources.openai_api_compatible
@@ -495,7 +502,6 @@ import simpmusic.composeapp.generated.resources.proxy_port_message
 import simpmusic.composeapp.generated.resources.proxy_type
 import simpmusic.composeapp.generated.resources.proxy_username
 import simpmusic.composeapp.generated.resources.proxy_username_message
-import simpmusic.composeapp.generated.resources.quality
 import simpmusic.composeapp.generated.resources.radio_audio_only
 import simpmusic.composeapp.generated.resources.radio_audio_only_description
 import simpmusic.composeapp.generated.resources.requires_android_12
@@ -509,7 +515,6 @@ import simpmusic.composeapp.generated.resources.send_back_listening_data_to_goog
 import simpmusic.composeapp.generated.resources.set
 import simpmusic.composeapp.generated.resources.settings
 import simpmusic.composeapp.generated.resources.signed_in
-import simpmusic.composeapp.generated.resources.simpmusic_lyrics
 import simpmusic.composeapp.generated.resources.skip_no_music_part
 import simpmusic.composeapp.generated.resources.skip_silent
 import simpmusic.composeapp.generated.resources.skip_sponsor_part_of_video
@@ -520,7 +525,6 @@ import simpmusic.composeapp.generated.resources.smart_downloads_size
 import simpmusic.composeapp.generated.resources.smart_downloads_size_value
 import simpmusic.composeapp.generated.resources.socks
 import simpmusic.composeapp.generated.resources.sponsorBlock
-import simpmusic.composeapp.generated.resources.sponsor_block_intro
 import simpmusic.composeapp.generated.resources.spotify
 import simpmusic.composeapp.generated.resources.spotify_canvas_cache
 import simpmusic.composeapp.generated.resources.spotify_lyrícs_info
@@ -543,20 +547,24 @@ import simpmusic.composeapp.generated.resources.unknown
 import simpmusic.composeapp.generated.resources.upload_your_listening_history_to_youtube_music_server_it_will_make_yt_music_recommendation_system_better_working_only_if_logged_in
 import simpmusic.composeapp.generated.resources.use_ai_translation
 import simpmusic.composeapp.generated.resources.use_ai_translation_description
+import simpmusic.composeapp.generated.resources.use_system_font
+import simpmusic.composeapp.generated.resources.use_system_font_description
 import simpmusic.composeapp.generated.resources.use_your_system_equalizer
 import simpmusic.composeapp.generated.resources.user_interface
+import simpmusic.composeapp.generated.resources.user_token
 import simpmusic.composeapp.generated.resources.version
 import simpmusic.composeapp.generated.resources.version_format
-import simpmusic.composeapp.generated.resources.video_download_quality
-import simpmusic.composeapp.generated.resources.video_quality
 import simpmusic.composeapp.generated.resources.warning
 import simpmusic.composeapp.generated.resources.weekly
 import simpmusic.composeapp.generated.resources.zhipu
 import simpmusic.composeapp.generated.resources.what_segments_will_be_skipped
 import simpmusic.composeapp.generated.resources.youtube_account
 import simpmusic.composeapp.generated.resources.youtube_subtitle_language
+import simpmusic.composeapp.generated.resources.youtube_auto_captions
+import simpmusic.composeapp.generated.resources.youtube_auto_captions_description
+import simpmusic.composeapp.generated.resources.youtube_transcript_for_videos
+import simpmusic.composeapp.generated.resources.youtube_transcript_for_videos_description
 import simpmusic.composeapp.generated.resources.youtube_subtitle_language_message
-import simpmusic.composeapp.generated.resources.youtube_transcript
 import simpmusic.composeapp.generated.resources.notification_lyrics
 import simpmusic.composeapp.generated.resources.notification_lyrics_content
 import simpmusic.composeapp.generated.resources.notification_lyrics_content_original
@@ -565,6 +573,40 @@ import simpmusic.composeapp.generated.resources.notification_lyrics_description
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.mutableStateMapOf
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import com.maxrave.ktorext.network.DohProbeFailure
+import com.maxrave.ktorext.network.DohProbeResult
+import com.maxrave.ktorext.network.DohProvider
+import androidx.compose.material3.LocalContentColor
+import org.jetbrains.compose.resources.StringResource
+import simpmusic.composeapp.generated.resources.secure_dns
+import simpmusic.composeapp.generated.resources.secure_dns_description
+import simpmusic.composeapp.generated.resources.secure_dns_off
+import simpmusic.composeapp.generated.resources.secure_dns_custom
+import simpmusic.composeapp.generated.resources.secure_dns_custom_url
+import simpmusic.composeapp.generated.resources.secure_dns_test_again
+import simpmusic.composeapp.generated.resources.secure_dns_testing
+import simpmusic.composeapp.generated.resources.secure_dns_millis
+import simpmusic.composeapp.generated.resources.secure_dns_works
+import simpmusic.composeapp.generated.resources.secure_dns_not_reachable
+import simpmusic.composeapp.generated.resources.secure_dns_unreachable
+import simpmusic.composeapp.generated.resources.secure_dns_not_doh
+import simpmusic.composeapp.generated.resources.secure_dns_no_answer
+import simpmusic.composeapp.generated.resources.secure_dns_timeout
+import simpmusic.composeapp.generated.resources.offline_only
+import simpmusic.composeapp.generated.resources.offline_only_description
+import com.maxrave.simpmusic.ui.navigation.destination.home.MediaQualityDestination
+import simpmusic.composeapp.generated.resources.media_quality
+import simpmusic.composeapp.generated.resources.media_quality_summary
+import simpmusic.composeapp.generated.resources.media_quality_summary_desktop
+import simpmusic.composeapp.generated.resources.media_quality_kbps
+import simpmusic.composeapp.generated.resources.quality
+import simpmusic.composeapp.generated.resources.video_download_quality
+import simpmusic.composeapp.generated.resources.video_quality
 
 // "Backup downloaded data" deleted 2026-11-28 (owner call): downloads live in the private
 // SimpleCache and bloating backup zips with them isn't wanted. The DataStore key stays unused
@@ -592,6 +634,8 @@ fun SettingScreen(
     navController: NavController,
     viewModel: SettingsViewModel = koinViewModel(),
     sharedViewModel: SharedViewModel = koinInject(),
+    lyricsSourcesViewModel: LyricsSourcesViewModel = koinViewModel(),
+    blockedContentViewModel: BlockedContentViewModel = koinViewModel(),
 ) {
     val platformContext = LocalPlatformContext.current
     val localDensity = LocalDensity.current
@@ -645,6 +689,8 @@ fun SettingScreen(
     val location by viewModel.location.collectAsStateWithLifecycle()
     val librarySyncState by viewModel.librarySyncState.collectAsStateWithLifecycle()
     val quality by viewModel.quality.collectAsStateWithLifecycle()
+    val videoQuality by viewModel.videoQuality.collectAsStateWithLifecycle()
+    val downloadQuality by viewModel.downloadQuality.collectAsStateWithLifecycle()
     val autoDownloadLikedSongs by viewModel.autoDownloadLikedSongs.collectAsStateWithLifecycle()
     val smartDownloadsEnabled by viewModel.smartDownloadsEnabled.collectAsStateWithLifecycle()
     val smartDownloadsCount by viewModel.smartDownloadsCount.collectAsStateWithLifecycle()
@@ -662,15 +708,23 @@ fun SettingScreen(
     val localTrackingEnabled by viewModel.localTrackingEnabled.collectAsStateWithLifecycle(initialValue = false)
     val playVideo by remember { viewModel.playVideoInsteadOfAudio.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val radioAudioOnly by remember { viewModel.radioAudioOnly.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
-    val videoQuality by viewModel.videoQuality.collectAsStateWithLifecycle()
+    val skipAiArtists by remember { viewModel.skipAiArtists.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val sendData by remember { viewModel.sendBackToGoogle.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val normalizeVolume by remember { viewModel.normalizeVolume.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val skipSilent by remember { viewModel.skipSilent.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val savePlaybackState by remember { viewModel.savedPlaybackState.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val killServiceOnExit by remember { viewModel.killServiceOnExit.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = true)
-    val mainLyricsProvider by viewModel.mainLyricsProvider.collectAsStateWithLifecycle()
+    val lyricsSources by lyricsSourcesViewModel.sources.collectAsStateWithLifecycle()
+    var showLyricsSources by rememberSaveable { mutableStateOf(false) }
+    val blockedContent by blockedContentViewModel.blocked.collectAsStateWithLifecycle()
+    var showBlockedContent by rememberSaveable { mutableStateOf(false) }
+    val skipDislikedSongs by viewModel.skipDislikedSongs.collectAsStateWithLifecycle()
+    val pauseWhenMuted by viewModel.pauseWhenMuted.collectAsStateWithLifecycle()
+    val resumeLongTracks by viewModel.resumeLongTracks.collectAsStateWithLifecycle()
     val lyricsOffsetMs by viewModel.lyricsOffsetMs.collectAsStateWithLifecycle()
     val youtubeSubtitleLanguage by viewModel.youtubeSubtitleLanguage.collectAsStateWithLifecycle()
+    val youtubeTranscriptForVideos by viewModel.youtubeTranscriptForVideos.collectAsStateWithLifecycle()
+    val youtubeAutoCaptions by viewModel.youtubeAutoCaptions.collectAsStateWithLifecycle()
     val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsStateWithLifecycle()
     val spotifyLoggedIn by viewModel.spotifyLogIn.collectAsStateWithLifecycle()
     val spotifyLyrics by viewModel.spotifyLyrics.collectAsStateWithLifecycle()
@@ -701,6 +755,10 @@ fun SettingScreen(
     val proxyPort by viewModel.proxyPort.collectAsStateWithLifecycle()
     val proxyUsername by viewModel.proxyUsername.collectAsStateWithLifecycle()
     val proxyPassword by viewModel.proxyPassword.collectAsStateWithLifecycle()
+    val secureDnsProvider by viewModel.secureDnsProvider.collectAsStateWithLifecycle()
+    val secureDnsCustomUrl by viewModel.secureDnsCustomUrl.collectAsStateWithLifecycle()
+    val offlineOnly by viewModel.offlineOnly.collectAsStateWithLifecycle()
+    val mobileQuality by viewModel.mobileQuality.collectAsStateWithLifecycle()
     val autoCheckUpdate by viewModel.autoCheckUpdate.collectAsStateWithLifecycle()
     val aiProvider by viewModel.aiProvider.collectAsStateWithLifecycle()
     // Stored provider → its name, in the order the picker lists them: OpenAI and Gemini, the presets,
@@ -731,7 +789,10 @@ fun SettingScreen(
     val autoBackupLastTime by viewModel.autoBackupLastTime.collectAsStateWithLifecycle()
     val enableLiquidGlass by viewModel.enableLiquidGlass.collectAsStateWithLifecycle()
     val themeMode by sharedViewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_SYSTEM)
+    val liquidGlassTint by viewModel.liquidGlassTint.collectAsStateWithLifecycle()
     val scrollLongText by viewModel.titleMarquee.collectAsStateWithLifecycle()
+    val useSystemFont by viewModel.systemFont.collectAsStateWithLifecycle()
+    val textSize by viewModel.textSize.collectAsStateWithLifecycle()
     val animatedLyricsBackground by viewModel.animatedLyricsBackground.collectAsStateWithLifecycle()
     val lyricsBackgroundPulse by viewModel.lyricsBackgroundPulse.collectAsStateWithLifecycle()
     val themeColorSource by sharedViewModel.getThemeColorSource().collectAsStateWithLifecycle(DataStoreManager.THEME_COLOR_DEFAULT)
@@ -748,9 +809,13 @@ fun SettingScreen(
     val reverbEnabled by viewModel.reverbEnabled.collectAsStateWithLifecycle()
     val eightDEnabled by viewModel.eightDEnabled.collectAsStateWithLifecycle()
     val eightDAvailable by viewModel.eightDAvailable.collectAsStateWithLifecycle()
+    val toneSettings by viewModel.toneSettings.collectAsStateWithLifecycle()
     val lastfmLoggedIn by viewModel.lastfmLoggedIn.collectAsStateWithLifecycle()
     val lastfmUsername by viewModel.lastfmUsername.collectAsStateWithLifecycle()
     val lastfmScrobbleEnabled by viewModel.lastfmScrobbleEnabled.collectAsStateWithLifecycle()
+    val listenBrainzLoggedIn by viewModel.listenBrainzLoggedIn.collectAsStateWithLifecycle()
+    val listenBrainzUsername by viewModel.listenBrainzUsername.collectAsStateWithLifecycle()
+    val listenBrainzScrobbleEnabled by viewModel.listenBrainzScrobbleEnabled.collectAsStateWithLifecycle()
 
     val crossfadeEnabled by viewModel.crossfadeEnabled.collectAsStateWithLifecycle()
     val crossfadeDuration by viewModel.crossfadeDuration.collectAsStateWithLifecycle()
@@ -772,16 +837,14 @@ fun SettingScreen(
                 return@derivedStateOf runBlocking {
                     getString(
                         Res.string.last_checked_at,
-                        DateTimeFormatter
-                            .ofPattern("yyyy-MM-dd HH:mm:ss")
-                            .withZone(ZoneId.systemDefault())
-                            .format(Instant.ofEpochMilli(lastCheckLong)),
+                        formatLocalTimestamp(lastCheckLong),
                     )
                 }
             }
         }
     }
     var showAiModelPicker by rememberSaveable { mutableStateOf(false) }
+    var showSecureDnsDialog by rememberSaveable { mutableStateOf(false) }
     var showYouTubeAccountDialog by rememberSaveable {
         mutableStateOf(false)
     }
@@ -1082,6 +1145,8 @@ fun SettingScreen(
                                                     val selected = state.selectOne?.getSelected()
                                                     appIconOptions.firstOrNull { it.second == selected }?.first?.let { style ->
                                                         if (style != current) {
+                                                            // iOS switches the icon in place and shows its own notice: nothing closes.
+                                                            if (getPlatform() == Platform.iOS) setAppIcon(style) else
                                                             // The switch closes the app, so ask first, as a language change does.
                                                             viewModel.setBasicAlertData(
                                                                 SettingBasicAlertState(
@@ -1330,6 +1395,40 @@ fun SettingScreen(
                         smallSubtitle = true,
                         switch = (scrollLongText to { viewModel.setTitleMarquee(it) }),
                     )
+                    SettingItem(
+                        title = stringResource(Res.string.use_system_font),
+                        subtitle = stringResource(Res.string.use_system_font_description),
+                        smallSubtitle = true,
+                        switch = (useSystemFont to { viewModel.setSystemFont(it) }),
+                    )
+                    val textSizeLabels =
+                        listOf(
+                            TextSize.SMALL to stringResource(Res.string.text_size_small),
+                            TextSize.DEFAULT to stringResource(Res.string.text_size_default),
+                            TextSize.LARGE to stringResource(Res.string.text_size_large),
+                        )
+                    SettingItem(
+                        title = stringResource(Res.string.text_size),
+                        subtitle = textSizeLabels.first { it.first == textSize }.second,
+                        onClick = {
+                            viewModel.setAlertData(
+                                SettingAlertState(
+                                    title = runBlocking { getString(Res.string.text_size) },
+                                    selectOne =
+                                        SettingAlertState.SelectData(
+                                            listSelect = textSizeLabels.map { (size, label) -> (size == textSize) to label },
+                                        ),
+                                    confirm =
+                                        runBlocking { getString(Res.string.change) } to { state ->
+                                            textSizeLabels
+                                                .firstOrNull { it.second == state.selectOne?.getSelected() }
+                                                ?.let { (size, _) -> viewModel.setTextSize(size) }
+                                        },
+                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                ),
+                            )
+                        },
+                    )
                 }
             }
         }
@@ -1506,6 +1605,24 @@ fun SettingScreen(
                         )
                     },
                 )
+                // 上游媒体音质页入口:按网络档(Wi-Fi/移动网络)分别定音/视频/下载音质,
+                // 与上面两行即时选择器并存——细粒度调节进页面,快捷切换留在本页
+                SettingItem(
+                    title = stringResource(Res.string.media_quality),
+                    subtitle =
+                        if (getPlatform() == Platform.Desktop) {
+                            stringResource(Res.string.media_quality_summary_desktop, kbpsLabel(quality), kbpsLabel(downloadQuality))
+                        } else {
+                            stringResource(
+                                Res.string.media_quality_summary,
+                                kbpsLabel(quality),
+                                kbpsLabel(mobileQuality.ifEmpty { quality }),
+                                kbpsLabel(downloadQuality),
+                            )
+                        },
+                    smallSubtitle = true,
+                    onClick = { navController.navigate(MediaQualityDestination) },
+                )
                 SettingItem(
                     title = stringResource(Res.string.play_video_for_video_track_instead_of_audio_only),
                     subtitle = stringResource(Res.string.such_as_music_video_lyrics_video_podcasts_and_more),
@@ -1517,6 +1634,20 @@ fun SettingScreen(
                     subtitle = stringResource(Res.string.radio_audio_only_description),
                     smallSubtitle = true,
                     switch = (radioAudioOnly to { viewModel.setRadioAudioOnly(it) }),
+                )
+                SettingItem(
+                    title = stringResource(Res.string.blocked_songs_and_artists),
+                    subtitle =
+                        listOfNotNull(
+                            blockedContent.artists.size
+                                .takeIf { it > 0 }
+                                ?.let { pluralStringResource(Res.plurals.library_artist_count, it, it) },
+                            blockedContent.songs.size
+                                .takeIf { it > 0 }
+                                ?.let { pluralStringResource(Res.plurals.liked_songs_count, it, it) },
+                        ).joinToString(", ").ifEmpty { stringResource(Res.string.blocked_none) },
+                    smallSubtitle = true,
+                    onClick = { showBlockedContent = true },
                 )
                 SettingItem(
                     title = stringResource(Res.string.play_explicit_content),
@@ -1532,6 +1663,21 @@ fun SettingScreen(
                         ),
                     smallSubtitle = true,
                     switch = (sendData to { viewModel.setSendBackToGoogle(it) }),
+                )
+                SettingItem(
+                    title = stringResource(Res.string.offline_only),
+                    subtitle = stringResource(Res.string.offline_only_description),
+                    switch = (offlineOnly to { viewModel.setOfflineOnly(it) }),
+                )
+                SettingItem(
+                    title = stringResource(Res.string.secure_dns),
+                    subtitle =
+                        when (val provider = DohProvider.fromId(secureDnsProvider)) {
+                            null -> stringResource(Res.string.secure_dns_off)
+                            DohProvider.CUSTOM -> secureDnsCustomUrl
+                            else -> provider.label
+                        },
+                    onClick = { showSecureDnsDialog = true },
                 )
                 SettingItem(
                     title = stringResource(Res.string.proxy),
@@ -2070,8 +2216,14 @@ fun SettingScreen(
         }
         item(key = "lyrics") {
             SettingGroup(title = stringResource(Res.string.lyrics)) {
-                // 主歌词提供商入口已隐藏(2026-09-15):网易歌恒走 NETEASE 官方专线,
-                // YT 歌改在播放页三点菜单选;跨源供应商(netease 歌词 for YT)按 TODO 另做
+                // 歌词来源 sheet(上游多源管线):网易歌仍先走 NETEASE 官方专线(getLyrics 内
+                // 数字 id 分支),sheet 只决定通用管线按什么顺序问哪些源;YT 歌也可在播放页
+                // 三点菜单临时选
+                SettingItem(
+                    title = stringResource(Res.string.lyrics_sources),
+                    subtitle = lyricsSources.summary(spotifyLoggedIn),
+                    onClick = { showLyricsSources = true },
+                )
                 SettingItem(
                     title = stringResource(Res.string.lyrics_offset),
                     subtitle =
@@ -2178,6 +2330,16 @@ fun SettingScreen(
                             ),
                         )
                     },
+                )
+                SettingItem(
+                    title = stringResource(Res.string.youtube_transcript_for_videos),
+                    subtitle = stringResource(Res.string.youtube_transcript_for_videos_description),
+                    switch = (youtubeTranscriptForVideos to { viewModel.setYoutubeTranscriptForVideos(it) }),
+                )
+                SettingItem(
+                    title = stringResource(Res.string.youtube_auto_captions),
+                    subtitle = stringResource(Res.string.youtube_auto_captions_description),
+                    switch = (youtubeAutoCaptions to { viewModel.setYoutubeAutoCaptions(it) }),
                 )
                 SettingItem(
                     title = stringResource(Res.string.notification_lyrics),
@@ -2535,6 +2697,57 @@ fun SettingScreen(
                         isEnable = lastfmLoggedIn,
                     )
                 }
+            }
+        }
+        item(key = "listenbrainz") {
+            SettingGroup(title = stringResource(Res.string.listenbrainz)) {
+                SettingItem(
+                    title =
+                        if (listenBrainzLoggedIn) {
+                            stringResource(Res.string.log_out_from_listenbrainz)
+                        } else {
+                            stringResource(Res.string.log_in_to_listenbrainz)
+                        },
+                    subtitle =
+                        if (listenBrainzLoggedIn) {
+                            stringResource(Res.string.logged_in_as, listenBrainzUsername)
+                        } else {
+                            stringResource(Res.string.intro_login_to_listenbrainz)
+                        },
+                    onClick = {
+                        if (listenBrainzLoggedIn) {
+                            viewModel.confirmLogOut(
+                                confirmLabel = runBlocking { getString(Res.string.log_out_from_listenbrainz) },
+                            ) { viewModel.logOutListenBrainz() }
+                        } else {
+                            viewModel.setAlertData(
+                                SettingAlertState(
+                                    title = runBlocking { getString(Res.string.listenbrainz_user_token) },
+                                    message = runBlocking { getString(Res.string.listenbrainz_token_message) },
+                                    textField =
+                                        SettingAlertState.TextFieldData(
+                                            label = runBlocking { getString(Res.string.user_token) },
+                                            value = "",
+                                            verifyCodeBlock = {
+                                                it.isNotBlank() to runBlocking { getString(Res.string.listenbrainz_token_empty) }
+                                            },
+                                        ),
+                                    confirm =
+                                        runBlocking { getString(Res.string.save) } to { state ->
+                                            viewModel.saveListenBrainzToken(state.textField?.value.orEmpty())
+                                        },
+                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                ),
+                            )
+                        }
+                    },
+                )
+                SettingItem(
+                    title = stringResource(Res.string.enable_scrobbling),
+                    subtitle = stringResource(Res.string.listenbrainz_scrobbling_info),
+                    switch = (listenBrainzScrobbleEnabled to { viewModel.setListenBrainzScrobbleEnabled(it) }),
+                    isEnable = listenBrainzLoggedIn,
+                )
             }
         }
         item(key = "sponsor_block") {
@@ -3316,6 +3529,12 @@ fun SettingScreen(
         scrollState = settingListState,
         modifier = Modifier.padding(top = innerPadding.calculateTopPadding(), bottom = DesktopMiniPlayerClearance),
     )
+    if (showBlockedContent) {
+        BlockedContentSheet(onDismiss = { showBlockedContent = false }, viewModel = blockedContentViewModel)
+    }
+    if (showLyricsSources) {
+        LyricsSourcesSheet(onDismiss = { showLyricsSources = false }, viewModel = lyricsSourcesViewModel)
+    }
     val showLoadingDialog by viewModel.showLoadingDialog.collectAsStateWithLifecycle()
     if (showLoadingDialog.first) {
         LoadingDialog(
@@ -3790,6 +4009,31 @@ fun SettingScreen(
                 }
             }
         }
+    }
+    if (showSecureDnsDialog) {
+        SecureDnsDialog(
+            currentProviderId = secureDnsProvider,
+            currentCustomUrl = secureDnsCustomUrl,
+            probe = viewModel::probeSecureDns,
+            onSet = { provider, url ->
+                viewModel.setSecureDns(provider, url)
+                showSecureDnsDialog = false
+            },
+            onDismiss = { showSecureDnsDialog = false },
+        )
+    }
+    if (showAiModelPicker) {
+        val aiModels by viewModel.aiModels.collectAsStateWithLifecycle()
+        AiModelPickerDialog(
+            state = aiModels,
+            providerName = aiProviderNames[aiProvider].orEmpty(),
+            currentModelId = customModelId,
+            onSet = {
+                viewModel.setCustomModelId(it)
+                showAiModelPicker = false
+            },
+            onDismiss = { showAiModelPicker = false },
+        )
     }
     val alertData by viewModel.alertData.collectAsStateWithLifecycle()
     if (alertData != null) {
@@ -4285,15 +4529,16 @@ fun SettingScreen(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingTopBar(
+internal fun SettingTopBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
+    title: String = stringResource(Res.string.settings),
 ) {
     TopAppBar(
         title = {
             Text(
-                text = stringResource(Res.string.settings),
+                text = title,
                 style = typo().titleMedium,
             )
         },
@@ -4340,3 +4585,368 @@ private val NETEASE_QUALITY_OPTIONS =
 // ----------------------------------------------------------------------------
 // 网易云音质选择(feat/netease-source)
 // ----------------------------------------------------------------------------
+
+/**
+ * Picks the AI model from the provider's own `GET /models` list, searchable since OpenRouter lists
+ * hundreds. "Other…" types an ID by hand, and so does a provider with no list to give.
+ */
+@Composable
+private fun AiModelPickerDialog(
+    state: AiModelsState,
+    providerName: String,
+    currentModelId: String,
+    onSet: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var typing by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var selected by rememberSaveable { mutableStateOf(currentModelId) }
+    var typed by rememberSaveable { mutableStateOf(currentModelId) }
+    val models = (state as? AiModelsState.Loaded)?.models
+    val manual = typing || state is AiModelsState.Unavailable
+    val value = if (manual) typed else selected
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(Res.string.custom_ai_model_id),
+                style = typo().titleSmall,
+            )
+        },
+        text = {
+            when {
+                state is AiModelsState.Loading -> {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp))
+                }
+
+                manual -> {
+                    Column {
+                        if (state is AiModelsState.Unavailable) {
+                            Text(
+                                text = stringResource(Res.string.ai_model_list_unavailable, providerName),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                        }
+                        Text(text = stringResource(Res.string.custom_model_id_messages))
+                        TextField(
+                            value = typed,
+                            onValueChange = { typed = it.trim() },
+                            label = { Text(text = stringResource(Res.string.ai_model_id)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        )
+                    }
+                }
+
+                models != null -> {
+                    val shown = remember(models, query) { models.filter { it.contains(query.trim(), ignoreCase = true) } }
+                    Column {
+                        TextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            placeholder = { Text(text = stringResource(Res.string.search_ai_models)) },
+                            leadingIcon = { Icon(SimpIcons.Search, contentDescription = null) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        LazyColumn(
+                            Modifier
+                                .padding(vertical = 6.dp)
+                                .heightIn(0.dp, 400.dp),
+                        ) {
+                            items(shown, key = { it }) { model ->
+                                AiModelRow(text = model, selected = model == selected) { selected = model }
+                            }
+                            item(key = "other") {
+                                AiModelRow(text = stringResource(Res.string.other_ai_model), selected = false) {
+                                    typed = selected
+                                    typing = true
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSet(value) },
+                enabled = state !is AiModelsState.Loading && value.isNotEmpty() && ' ' !in value,
+            ) {
+                Text(text = stringResource(Res.string.set))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { if (typing) typing = false else onDismiss() }) {
+                Text(text = stringResource(if (typing) Res.string.back_to_list else Res.string.cancel))
+            }
+        },
+    )
+}
+
+/**
+ * Picks the Secure DNS provider. Opening it asks every preset one real DNS question (DohProbe) and
+ * shows the round trip beside each; a typed custom URL is asked as soon as typing stops, and only one
+ * that answered can be saved.
+ */
+@Composable
+private fun SecureDnsDialog(
+    currentProviderId: String,
+    currentCustomUrl: String,
+    probe: suspend (String) -> DohProbeResult,
+    onSet: (providerId: String, customUrl: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var selected by rememberSaveable { mutableStateOf(DohProvider.fromId(currentProviderId)?.id.orEmpty()) }
+    var customUrl by rememberSaveable { mutableStateOf(currentCustomUrl) }
+    var round by remember { mutableIntStateOf(0) }
+    val presets = remember { DohProvider.entries.filter { it != DohProvider.CUSTOM } }
+    // No entry yet = still testing.
+    val presetResults = remember { mutableStateMapOf<DohProvider, DohProbeResult>() }
+    LaunchedEffect(round) {
+        presetResults.clear()
+        coroutineScope {
+            presets.forEach { provider -> launch { presetResults[provider] = probe(provider.url) } }
+        }
+    }
+    var customResult by remember { mutableStateOf<DohProbeResult?>(null) }
+    var customTesting by remember { mutableStateOf(false) }
+    LaunchedEffect(customUrl, round) {
+        customResult = null
+        val url = customUrl.trim()
+        if (url.isEmpty()) {
+            customTesting = false
+            return@LaunchedEffect
+        }
+        customTesting = true
+        // Wait for typing to stop before asking.
+        delay(600)
+        customResult = probe(url)
+        customTesting = false
+    }
+    val customSelected = selected == DohProvider.CUSTOM.id
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(text = stringResource(Res.string.secure_dns), style = typo().titleSmall)
+        },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(text = stringResource(Res.string.secure_dns_description), style = typo().bodySmall)
+                TextButton(onClick = { round++ }) {
+                    Text(text = stringResource(Res.string.secure_dns_test_again), color = LocalContentColor.current)
+                }
+                SecureDnsRow(
+                    text = stringResource(Res.string.secure_dns_off),
+                    selected = selected.isEmpty(),
+                    trailing = null,
+                ) { selected = "" }
+                presets.forEach { provider ->
+                    SecureDnsRow(
+                        text = provider.label,
+                        selected = selected == provider.id,
+                        trailing = presetResults[provider],
+                        testing = provider !in presetResults,
+                    ) { selected = provider.id }
+                }
+                SecureDnsRow(
+                    text = stringResource(Res.string.secure_dns_custom),
+                    selected = customSelected,
+                    trailing = null,
+                ) { selected = DohProvider.CUSTOM.id }
+                if (customSelected) {
+                    TextField(
+                        value = customUrl,
+                        onValueChange = { customUrl = it.trim() },
+                        label = { Text(text = stringResource(Res.string.secure_dns_custom_url)) },
+                        placeholder = { Text(text = "https://…/dns-query") },
+                        singleLine = true,
+                        isError = customResult is DohProbeResult.Failed,
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    )
+                    val line =
+                        when (val result = customResult) {
+                            null -> if (customTesting) stringResource(Res.string.secure_dns_testing) else null
+                            is DohProbeResult.Works -> stringResource(Res.string.secure_dns_works, result.millis.toString())
+                            is DohProbeResult.Failed -> stringResource(result.reason.message())
+                        }
+                    if (line != null) {
+                        Text(
+                            text = line,
+                            style = typo().bodySmall,
+                            color =
+                                when (customResult) {
+                                    is DohProbeResult.Failed -> MaterialTheme.colorScheme.error
+                                    is DohProbeResult.Works -> MaterialTheme.colorScheme.primary
+                                    null -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSet(selected, customUrl) },
+                enabled = !customSelected || customResult is DohProbeResult.Works,
+            ) {
+                Text(text = stringResource(Res.string.change))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(Res.string.cancel))
+            }
+        },
+    )
+}
+
+private fun DohProbeFailure.message(): StringResource =
+    when (this) {
+        DohProbeFailure.UNREACHABLE -> Res.string.secure_dns_unreachable
+        DohProbeFailure.NOT_DOH -> Res.string.secure_dns_not_doh
+        DohProbeFailure.NO_ANSWER -> Res.string.secure_dns_no_answer
+        DohProbeFailure.TIMEOUT -> Res.string.secure_dns_timeout
+    }
+
+/** One choice of [SecureDnsDialog]; [trailing] is the probe answer, shown at the end of the row. */
+@Composable
+private fun SecureDnsRow(
+    text: String,
+    selected: Boolean,
+    trailing: DohProbeResult?,
+    testing: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .padding(vertical = 2.dp)
+            .clickable(onClick = onClick)
+            .fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = text,
+            style = typo().bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        when (trailing) {
+            is DohProbeResult.Works ->
+                Text(
+                    text = stringResource(Res.string.secure_dns_millis, trailing.millis.toString()),
+                    style = typo().bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            is DohProbeResult.Failed ->
+                Text(
+                    text = stringResource(Res.string.secure_dns_not_reachable),
+                    style = typo().bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            null ->
+                if (testing) {
+                    Text(
+                        text = stringResource(Res.string.secure_dns_testing),
+                        style = typo().bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+        }
+    }
+}
+
+@Composable
+private fun AiModelRow(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .padding(vertical = 4.dp)
+            .clickable(onClick = onClick)
+            .fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = text,
+            style = typo().bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * The "Liquid glass look" slider, after iOS 27's Appearance › Liquid Glass: Clear on the left, Tinted
+ * on the right, the middle the look glass always had. Dragging writes [LiquidGlassLook] at once, so the
+ * glass on screen follows the thumb the way Apple's preview does; the value is stored on release.
+ */
+/** How close to the middle the thumb has to come before it is pulled onto it. */
+private const val LIQUID_GLASS_SNAP = 0.04f
+
+@Composable
+private fun LiquidGlassLookSlider(
+    stored: Float,
+    onCommit: (Float) -> Unit,
+) {
+    var draft by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(stored) { draft = null }
+    EffectCard {
+        Slider(
+            value = draft ?: stored,
+            onValueChange = {
+                // The middle pulls the thumb in, so the default look is easy to land on again.
+                val snapped = if (abs(it - LiquidGlassLook.DEFAULT) < LIQUID_GLASS_SNAP) LiquidGlassLook.DEFAULT else it
+                draft = snapped
+                LiquidGlassLook.tint = snapped
+            },
+            onValueChangeFinished = { draft?.let(onCommit) },
+        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(stringResource(Res.string.liquid_glass_clear), style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.liquid_glass_tinted), style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/**
+ * One audio effect in the Playback group: its switch, and its [panel] underneath while it is on. The
+ * receiver decodes the audio while casting, so nothing here reaches it.
+ */
+@Composable
+private fun ColumnScope.ToneEffectRow(
+    title: String,
+    description: String,
+    enabled: Boolean,
+    casting: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    panel: @Composable () -> Unit,
+) {
+    SettingItem(
+        title = title,
+        subtitle = if (casting) stringResource(Res.string.not_available_while_casting) else description,
+        smallSubtitle = true,
+        switch = (enabled to onEnabledChange),
+        isEnable = !casting,
+    )
+    AnimatedVisibility(visible = enabled && !casting && settingShown(title, description)) { panel() }
+}
+
+/** "256 kbps" for a stored audio-quality label, the label itself when it names no rate. */
+@Composable
+private fun kbpsLabel(label: String?): String {
+    val normalized = QUALITY.normalize(label)
+    // iOS plays each step's AAC rendition (see ITAG.aacStepOf), whose rate the label does not carry.
+    val kbps = if (getPlatform() == Platform.iOS) ITAG.aacKbpsOf(QUALITY.itagOf(normalized)) else qualityKbps(normalized)
+    return kbps?.let { stringResource(Res.string.media_quality_kbps, it.toString()) } ?: normalized
+}
+

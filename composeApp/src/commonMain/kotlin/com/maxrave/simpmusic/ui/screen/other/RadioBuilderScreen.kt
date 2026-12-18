@@ -195,6 +195,7 @@ fun RadioBuilderScreen(
                 // Done opens the radio in the Playlist page's radio mode, replacing this page.
                 onDone = {
                     viewModel.radioId()?.let { id ->
+
                         navController.navigate(PlaylistDestination(playlistId = id)) {
                             popUpTo<RadioBuilderDestination> { inclusive = true }
                         }

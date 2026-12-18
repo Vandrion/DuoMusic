@@ -15,32 +15,49 @@ import com.maxrave.common.SELECTED_LANGUAGE
 import com.maxrave.common.VIDEO_QUALITY
 import com.maxrave.domain.data.entities.AlbumEntity
 import com.maxrave.domain.data.entities.DownloadState
+import com.maxrave.domain.data.entities.EqualizerPresetEntity
 import com.maxrave.domain.data.entities.GoogleAccountEntity
 import com.maxrave.domain.data.entities.PlaylistEntity
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
+import com.maxrave.domain.data.player.CrossfeedLevel
+import com.maxrave.domain.data.player.EqualizerSettings
 import com.maxrave.domain.data.player.GenericCastState
 import com.maxrave.domain.data.player.EightDDirection
 import com.maxrave.domain.data.player.EightDEffect
+import com.maxrave.domain.data.player.ModulationEffect
+import com.maxrave.domain.data.player.ModulationType
+import com.maxrave.domain.data.player.NightLevel
+import com.maxrave.domain.data.player.OutputMix
 import com.maxrave.domain.data.player.ReverbPreset
 import com.maxrave.domain.extension.toNetScapeString
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.source.MusicSource
+import com.maxrave.domain.manager.NetworkPrefs
+import com.maxrave.ktorext.network.AppNetwork
+import com.maxrave.ktorext.network.DohProbe
+import com.maxrave.ktorext.network.DohProbeResult
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.repository.AccountRepository
 import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.ArtistRepository
 import com.maxrave.domain.repository.CacheRepository
+import com.maxrave.domain.repository.EqualizerRepository
 import com.maxrave.domain.repository.LibrarySyncRepository
 import com.maxrave.domain.data.model.librarysync.LibrarySyncState
 import com.maxrave.domain.repository.CommonRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.LyricsRomanizerRepository
 import com.maxrave.domain.repository.PlaylistRepository
+import com.maxrave.domain.repository.PlaybackPositionRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.LocalResource
 import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.expect.isOnUnmeteredNetwork
+import com.maxrave.simpmusic.ui.component.LiquidGlassLook
+import com.maxrave.simpmusic.ui.theme.TEXT_SIZE_KEY
+import com.maxrave.simpmusic.ui.theme.TextSize
+import com.maxrave.simpmusic.ui.theme.toTextSize
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -55,11 +72,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.singleOrNull
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.koin.core.component.inject
 import org.simpmusic.lastfm.isLastfmAvailable
+import org.simpmusic.listenbrainz.ListenBrainzTokenCheck
+import org.simpmusic.listenbrainz.validateToken as validateListenBrainzToken
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.getString as formatString
 import simpmusic.composeapp.generated.resources.Res
@@ -76,7 +96,10 @@ import simpmusic.composeapp.generated.resources.clear_player_cache
 import simpmusic.composeapp.generated.resources.clear_thumbnail_cache
 import simpmusic.composeapp.generated.resources.downloading_liked_songs
 import simpmusic.composeapp.generated.resources.error
+import simpmusic.composeapp.generated.resources.listenbrainz_token_check_failed
+import simpmusic.composeapp.generated.resources.listenbrainz_token_invalid
 import simpmusic.composeapp.generated.resources.log_out_confirm_message
+import simpmusic.composeapp.generated.resources.logged_in_as
 import simpmusic.composeapp.generated.resources.restore_failed
 import simpmusic.composeapp.generated.resources.restore_in_progress
 import simpmusic.composeapp.generated.resources.romanization_japanese_dict_failed
@@ -89,6 +112,15 @@ import kotlin.time.Clock
 
 /** DataStore key of the "Scroll long text" setting, read by [SharedViewModel.getTitleMarquee] too. */
 const val TITLE_MARQUEE_KEY = "title_marquee"
+
+/** DataStore key of the "Liquid glass look" slider (0 Clear … 1 Tinted), read by [SharedViewModel.getLiquidGlassTint] too. */
+const val LIQUID_GLASS_TINT_KEY = "liquid_glass_tint"
+
+/** A stored slider value, or the middle of the slider when unset or unreadable. */
+fun String?.toLiquidGlassTint(): Float = this?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: LiquidGlassLook.DEFAULT
+
+/** DataStore key of the "Use system font" setting, read by [SharedViewModel.getSystemFont] too. */
+const val SYSTEM_FONT_KEY = "system_font"
 
 /** DataStore keys of the two lyrics background settings, read by the lyrics pages' LyricsFlowBackground too. */
 const val ANIMATED_LYRICS_BACKGROUND_KEY = "animated_lyrics_background"
@@ -104,6 +136,8 @@ class SettingsViewModel(
     private val lyricsRomanizerRepository: LyricsRomanizerRepository,
     private val sharedViewModel: SharedViewModel,
     private val librarySyncRepository: LibrarySyncRepository,
+    private val playbackPositionRepository: PlaybackPositionRepository,
+    private val equalizerRepository: EqualizerRepository,
 ) : BaseViewModel() {
     private val databasePath: String? = commonRepository.getDatabasePath()
     private val downloadUtils: DownloadHandler by inject()
@@ -144,8 +178,6 @@ class SettingsViewModel(
     val sponsorBlockCategories: StateFlow<ArrayList<String>?> = _sponsorBlockCategories
     private var _sendBackToGoogle: MutableStateFlow<String?> = MutableStateFlow(null)
     val sendBackToGoogle: StateFlow<String?> = _sendBackToGoogle
-    private var _mainLyricsProvider: MutableStateFlow<String?> = MutableStateFlow(null)
-    val mainLyricsProvider: StateFlow<String?> = _mainLyricsProvider
 
     private var _translationLanguage: MutableStateFlow<String?> = MutableStateFlow(null)
     val translationLanguage: StateFlow<String?> = _translationLanguage
@@ -164,6 +196,14 @@ class SettingsViewModel(
 
     private var _radioAudioOnly: MutableStateFlow<String?> = MutableStateFlow(null)
     val radioAudioOnly: StateFlow<String?> = _radioAudioOnly
+    private var _skipAiArtists: MutableStateFlow<String?> = MutableStateFlow(null)
+    val skipAiArtists: StateFlow<String?> = _skipAiArtists
+    private val _skipDislikedSongs = MutableStateFlow(false)
+    val skipDislikedSongs: StateFlow<Boolean> = _skipDislikedSongs
+    private val _pauseWhenMuted = MutableStateFlow(false)
+    val pauseWhenMuted: StateFlow<Boolean> = _pauseWhenMuted
+    private val _resumeLongTracks = MutableStateFlow(true)
+    val resumeLongTracks: StateFlow<Boolean> = _resumeLongTracks
     private var _videoQuality: MutableStateFlow<String?> = MutableStateFlow(null)
     val videoQuality: StateFlow<String?> = _videoQuality
     private var _thumbCacheSize = MutableStateFlow<Long?>(null)
@@ -224,6 +264,10 @@ class SettingsViewModel(
     val smartDownloadsCount: StateFlow<Int> = _smartDownloadsCount
     private val _youtubeSubtitleLanguage = MutableStateFlow<String>("")
     val youtubeSubtitleLanguage: StateFlow<String> = _youtubeSubtitleLanguage
+    private val _youtubeTranscriptForVideos = MutableStateFlow(false)
+    val youtubeTranscriptForVideos: StateFlow<Boolean> = _youtubeTranscriptForVideos
+    private val _youtubeAutoCaptions = MutableStateFlow(false)
+    val youtubeAutoCaptions: StateFlow<Boolean> = _youtubeAutoCaptions
     private val _lyricsOffsetMs = MutableStateFlow<Int>(0)
     val lyricsOffsetMs: StateFlow<Int> = _lyricsOffsetMs
     private val _preferredAudioLanguage = MutableStateFlow("")
@@ -240,11 +284,33 @@ class SettingsViewModel(
     private val _titleMarquee = MutableStateFlow(true)
     val titleMarquee: StateFlow<Boolean> = _titleMarquee
 
+    private val _liquidGlassTint = MutableStateFlow(LiquidGlassLook.DEFAULT)
+    val liquidGlassTint: StateFlow<Float> = _liquidGlassTint
+
+    private val _systemFont = MutableStateFlow(false)
+    val systemFont: StateFlow<Boolean> = _systemFont
+
+    private val _textSize = MutableStateFlow(TextSize.DEFAULT)
+    val textSize: StateFlow<TextSize> = _textSize
+
     private val _animatedLyricsBackground = MutableStateFlow(false)
     val animatedLyricsBackground: StateFlow<Boolean> = _animatedLyricsBackground
 
     private val _lyricsBackgroundPulse = MutableStateFlow(false)
     val lyricsBackgroundPulse: StateFlow<Boolean> = _lyricsBackgroundPulse
+
+    // Secure DNS, Downloaded music only, and the mobile-data audio quality the Media quality row sums up (NetworkPrefs).
+    private val _secureDnsProvider = MutableStateFlow("")
+    val secureDnsProvider: StateFlow<String> = _secureDnsProvider
+
+    private val _secureDnsCustomUrl = MutableStateFlow("")
+    val secureDnsCustomUrl: StateFlow<String> = _secureDnsCustomUrl
+
+    private val _offlineOnly = MutableStateFlow(false)
+    val offlineOnly: StateFlow<Boolean> = _offlineOnly
+
+    private val _mobileQuality = MutableStateFlow("")
+    val mobileQuality: StateFlow<String> = _mobileQuality
 
     private val _explicitContentEnabled = MutableStateFlow(false)
     val explicitContentEnabled: StateFlow<Boolean> = _explicitContentEnabled
@@ -265,6 +331,18 @@ class SettingsViewModel(
 
     private val _lastfmScrobbleEnabled = MutableStateFlow(false)
     val lastfmScrobbleEnabled: StateFlow<Boolean> = _lastfmScrobbleEnabled
+
+    private val _listenBrainzUsername = MutableStateFlow("")
+    val listenBrainzUsername: StateFlow<String> = _listenBrainzUsername
+
+    private val _listenBrainzLoggedIn = MutableStateFlow(false)
+    val listenBrainzLoggedIn: StateFlow<Boolean> = _listenBrainzLoggedIn
+
+    private val _listenBrainzScrobbleEnabled = MutableStateFlow(false)
+    val listenBrainzScrobbleEnabled: StateFlow<Boolean> = _listenBrainzScrobbleEnabled
+
+    private val _combineLocalAndYouTubeLiked = MutableStateFlow<Boolean>(false)
+    val combineLocalAndYouTubeLiked: StateFlow<Boolean> = _combineLocalAndYouTubeLiked
 
     private val _downloadQuality = MutableStateFlow<String?>(null)
     val downloadQuality: StateFlow<String?> = _downloadQuality
@@ -335,13 +413,18 @@ class SettingsViewModel(
         getSponsorBlockCategories()
         getTranslationLanguage()
         getYoutubeSubtitleLanguage()
-        getLyricsProvider()
         getLyricsOffsetMs()
         getUseTranslation()
         getNotificationLyrics()
         getNotificationLyricsMode()
         getPlayVideoInsteadOfAudio()
         getRadioAudioOnly()
+        getSkipAiArtists()
+        viewModelScope.launch { dataStoreManager.skipDislikedSongs.collect { _skipDislikedSongs.value = it } }
+        viewModelScope.launch { dataStoreManager.youtubeTranscriptForVideos.collect { _youtubeTranscriptForVideos.value = it } }
+        viewModelScope.launch { dataStoreManager.youtubeAutoCaptions.collect { _youtubeAutoCaptions.value = it } }
+        viewModelScope.launch { dataStoreManager.pauseWhenMuted.collect { _pauseWhenMuted.value = it } }
+        viewModelScope.launch { dataStoreManager.resumeLongTracks.collect { _resumeLongTracks.value = it } }
         getVideoQuality()
         getSpotifyLogIn()
         getNeteaseLogIn()
@@ -373,14 +456,37 @@ class SettingsViewModel(
             dataStoreManager.getString(TITLE_MARQUEE_KEY).collect { _titleMarquee.value = it != DataStoreManager.FALSE }
         }
         viewModelScope.launch {
+            dataStoreManager.getString(LIQUID_GLASS_TINT_KEY).collect { _liquidGlassTint.value = it.toLiquidGlassTint() }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(SYSTEM_FONT_KEY).collect { _systemFont.value = it == DataStoreManager.TRUE }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(TEXT_SIZE_KEY).collect { _textSize.value = it.toTextSize() }
+        }
+        viewModelScope.launch {
             dataStoreManager.getString(ANIMATED_LYRICS_BACKGROUND_KEY).collect { _animatedLyricsBackground.value = it == DataStoreManager.TRUE }
         }
         viewModelScope.launch {
             dataStoreManager.getString(LYRICS_BACKGROUND_PULSE_KEY).collect { _lyricsBackgroundPulse.value = it == DataStoreManager.TRUE }
         }
+        viewModelScope.launch {
+            dataStoreManager.getString(NetworkPrefs.DOH_PROVIDER).collect { _secureDnsProvider.value = it.orEmpty() }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(NetworkPrefs.DOH_CUSTOM_URL).collect { _secureDnsCustomUrl.value = it.orEmpty() }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(NetworkPrefs.OFFLINE_ONLY).collect { _offlineOnly.value = it == DataStoreManager.TRUE }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(NetworkPrefs.MOBILE_QUALITY).collect { _mobileQuality.value = it.orEmpty() }
+        }
         getExplicitContentEnabled()
         getLastfmSession()
         getLastfmScrobbleEnabled()
+        getListenBrainzSession()
+        getCombineLocalAndYouTubeLiked()
         getDownloadQuality()
         getVideoDownloadQuality()
         getFileDownloadSettings()
@@ -462,6 +568,21 @@ class SettingsViewModel(
                 dataStoreManager.setVideoDownloadQuality(quality)
             }
             getVideoDownloadQuality()
+        }
+    }
+
+    private fun getCombineLocalAndYouTubeLiked() {
+        viewModelScope.launch {
+            dataStoreManager.combineLocalAndYouTubeLiked.collect { combine ->
+                _combineLocalAndYouTubeLiked.value = combine == DataStoreManager.TRUE
+            }
+        }
+    }
+
+    fun setCombineLocalAndYouTubeLiked(combine: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.setCombineLocalAndYouTubeLiked(combine)
+            getCombineLocalAndYouTubeLiked()
         }
     }
 
@@ -679,6 +800,11 @@ class SettingsViewModel(
     /** A change made here runs a pass at once. Off an unmetered network it waits for the next app open instead. */
     private suspend fun runSmartDownloadsNow() {
         if (dataStoreManager.localTrackingEnabled.first() != DataStoreManager.TRUE) return
+        // Downloaded music only holds every automatic download: the first app open after it is off runs the pass.
+        if (AppNetwork.current.offlineOnly) {
+            dataStoreManager.setSmartDownloadsLastRun(0)
+            return
+        }
         if (!isOnUnmeteredNetwork()) {
             // Zero lets the next app open on Wi-Fi run the pass straight away, not a day later.
             dataStoreManager.setSmartDownloadsLastRun(0)
@@ -725,6 +851,57 @@ class SettingsViewModel(
         }
     }
 
+    private fun getListenBrainzSession() {
+        viewModelScope.launch {
+            dataStoreManager.listenBrainzToken.collect { token ->
+                _listenBrainzLoggedIn.value = token.isNotEmpty()
+            }
+        }
+        viewModelScope.launch {
+            dataStoreManager.listenBrainzUsername.collect { username ->
+                _listenBrainzUsername.value = username
+            }
+        }
+        viewModelScope.launch {
+            dataStoreManager.listenBrainzScrobbleEnabled.collect { enabled ->
+                _listenBrainzScrobbleEnabled.value = enabled == DataStoreManager.TRUE
+            }
+        }
+    }
+
+    /** Saves a pasted token only after ListenBrainz confirms it, so settings never shows a dead login. */
+    fun saveListenBrainzToken(token: String) {
+        viewModelScope.launch {
+            val trimmed = token.trim()
+            when (val check = validateListenBrainzToken(trimmed)) {
+                is ListenBrainzTokenCheck.Valid -> {
+                    dataStoreManager.setListenBrainzSession(token = trimmed, username = check.username)
+                    dataStoreManager.setListenBrainzScrobbleEnabled(true)
+                    makeToast(formatString(Res.string.logged_in_as, check.username))
+                }
+                ListenBrainzTokenCheck.Invalid -> makeToast(getString(Res.string.listenbrainz_token_invalid))
+                is ListenBrainzTokenCheck.Failed -> {
+                    Logger.w("Auth", "ListenBrainz: token check failed: ${check.message}")
+                    makeToast(getString(Res.string.listenbrainz_token_check_failed))
+                }
+            }
+        }
+    }
+
+    fun logOutListenBrainz() {
+        viewModelScope.launch {
+            dataStoreManager.setListenBrainzSession(token = "", username = "")
+            // Same teardown as logOutLastfm: scrobbling is gated on the token.
+            dataStoreManager.setListenBrainzScrobbleEnabled(false)
+        }
+    }
+
+    fun setListenBrainzScrobbleEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.setListenBrainzScrobbleEnabled(enabled)
+        }
+    }
+
     private fun getExplicitContentEnabled() {
         viewModelScope.launch {
             dataStoreManager.explicitContentEnabled.collect { enabled ->
@@ -752,6 +929,44 @@ class SettingsViewModel(
     fun setTitleMarquee(enabled: Boolean) {
         viewModelScope.launch {
             dataStoreManager.putString(TITLE_MARQUEE_KEY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
+        }
+    }
+
+    fun setLiquidGlassTint(tint: Float) {
+        viewModelScope.launch {
+            dataStoreManager.putString(LIQUID_GLASS_TINT_KEY, tint.coerceIn(0f, 1f).toString())
+        }
+    }
+
+    fun setSystemFont(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.putString(SYSTEM_FONT_KEY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
+        }
+    }
+
+    fun setTextSize(size: TextSize) {
+        viewModelScope.launch {
+            dataStoreManager.putString(TEXT_SIZE_KEY, size.name)
+        }
+    }
+
+    /** [providerId] is a `DohProvider.id`, empty for off; the custom URL is kept whatever is picked. */
+    fun setSecureDns(
+        providerId: String,
+        customUrl: String,
+    ) {
+        viewModelScope.launch {
+            dataStoreManager.putString(NetworkPrefs.DOH_CUSTOM_URL, customUrl.trim())
+            dataStoreManager.putString(NetworkPrefs.DOH_PROVIDER, providerId)
+        }
+    }
+
+    /** One real DNS question to [url], for the latency beside each Secure DNS choice. */
+    suspend fun probeSecureDns(url: String): DohProbeResult = DohProbe.probe(url)
+
+    fun setOfflineOnly(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.putString(NetworkPrefs.OFFLINE_ONLY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
         }
     }
 
@@ -933,6 +1148,18 @@ class SettingsViewModel(
         viewModelScope.launch {
             dataStoreManager.aiProvider.collect { aiProvider ->
                 _aiProvider.value = aiProvider
+                // Kilo is keyless with its own model, and one key and model ID are shared by every
+                // provider: whatever is stored while Kilo is the provider gets overwritten, whether
+                // it was just picked or already was (its Settings rows are greyed out). Writing only
+                // what differs keeps the re-emission these writes cause from writing again.
+                if (aiProvider == DataStoreManager.AI_PROVIDER_KILO) {
+                    if (dataStoreManager.aiApiKey.first().isNotEmpty()) {
+                        dataStoreManager.setAIApiKey("")
+                    }
+                    if (dataStoreManager.customModelId.first() != DataStoreManager.AI_KILO_MODEL) {
+                        dataStoreManager.setCustomModelId(DataStoreManager.AI_KILO_MODEL)
+                    }
+                }
             }
         }
     }
@@ -994,8 +1221,9 @@ class SettingsViewModel(
         viewModelScope.launch {
             dataStoreManager.setAIApiKey(apiKey)
             // An empty key IS the sign-out here — isHasApiKey is derived from aiApiKey.isNotEmpty()
-            // — so AI translation, which is gated on it, has to come off with it.
-            if (apiKey.isEmpty()) {
+            // — so AI translation, which is gated on it, has to come off with it. Kilo translates
+            // without a key, so it keeps the switch.
+            if (apiKey.isEmpty() && dataStoreManager.aiProvider.first() != DataStoreManager.AI_PROVIDER_KILO) {
                 dataStoreManager.setUseAITranslation(false)
             }
             getAIApiKey()
@@ -1238,21 +1466,6 @@ class SettingsViewModel(
         }
     }
 
-    fun getLyricsProvider() {
-        viewModelScope.launch {
-            dataStoreManager.lyricsProvider.collect { mainLyricsProvider ->
-                _mainLyricsProvider.emit(mainLyricsProvider)
-            }
-        }
-    }
-
-    fun setLyricsProvider(provider: String) {
-        viewModelScope.launch {
-            dataStoreManager.setLyricsProvider(provider)
-            getLyricsProvider()
-        }
-    }
-
     private var japaneseDictionaryWaiter: Job? = null
 
     /**
@@ -1367,6 +1580,38 @@ class SettingsViewModel(
         viewModelScope.launch {
             dataStoreManager.setRadioAudioOnly(audioOnly)
         }
+    }
+
+    private fun getSkipAiArtists() {
+        viewModelScope.launch {
+            dataStoreManager.skipAiArtists.collect { _skipAiArtists.emit(it) }
+        }
+    }
+
+    fun setSkipAiArtists(skip: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.setSkipAiArtists(skip)
+        }
+    }
+
+    fun setSkipDislikedSongs(skip: Boolean) {
+        viewModelScope.launch { dataStoreManager.setSkipDislikedSongs(skip) }
+    }
+
+    fun setYoutubeTranscriptForVideos(on: Boolean) {
+        viewModelScope.launch { dataStoreManager.setYoutubeTranscriptForVideos(on) }
+    }
+
+    fun setYoutubeAutoCaptions(on: Boolean) {
+        viewModelScope.launch { dataStoreManager.setYoutubeAutoCaptions(on) }
+    }
+
+    fun setPauseWhenMuted(pause: Boolean) {
+        viewModelScope.launch { dataStoreManager.setPauseWhenMuted(pause) }
+    }
+
+    fun setResumeLongTracks(resume: Boolean) {
+        viewModelScope.launch { dataStoreManager.setResumeLongTracks(resume) }
     }
 
     fun getSponsorBlockCategories() {
@@ -1616,10 +1861,13 @@ class SettingsViewModel(
                     // know about; pairing again starts both from it. A failure here must not stop the restore.
                     runCatching { librarySyncRepository.unpairAll() }
                         .onFailure { Logger.e(tag, "library sync: unpair before restore failed", it) }
+                    playbackPositionRepository.setSavingPaused(true)
                     restoreNative(commonRepository, uri) {
                         getData()
                     }
                 }.onFailure {
+                    // Leaving Settings cancels this job, and saving must come back all the same.
+                    withContext(NonCancellable) { playbackPositionRepository.setSavingPaused(false) }
                     withContext(Dispatchers.Main) {
                         it.printStackTrace()
                         makeToast(getString(Res.string.restore_failed))
@@ -2202,15 +2450,26 @@ class SettingsViewModel(
         }
     }
 
-    private var _equalizerBands: MutableStateFlow<List<Float>> = MutableStateFlow(List(EQUALIZER_BAND_COUNT) { 0f })
-    val equalizerBands: StateFlow<List<Float>> = _equalizerBands
+    // Locked until the stored curve has loaded: an edit of this placeholder would be saved over it.
+    private val _equalizer =
+        MutableStateFlow(EqualizerSettings(allEqualizerBands(emptyList()), preampDb = 0f, autoEqProfile = "", editable = false))
 
-    private var _equalizerPreamp: MutableStateFlow<Float> = MutableStateFlow(0f)
-    val equalizerPreamp: StateFlow<Float> = _equalizerPreamp
+    /**
+     * The curve for the output in use, with that output. Every write below takes the `target` of the one
+     * the user was looking at when the edit began, so an output that changes meanwhile cannot get it.
+     */
+    val equalizer: StateFlow<EqualizerSettings> = _equalizer
 
-    /** Raw `"<label>\n<gains>"` of the last imported AutoEq profile; the UI decides if it still applies. */
-    private var _equalizerAutoEqProfile: MutableStateFlow<String> = MutableStateFlow("")
-    val equalizerAutoEqProfile: StateFlow<String> = _equalizerAutoEqProfile
+    private val _equalizerPresets = MutableStateFlow<List<EqualizerPresetEntity>>(emptyList())
+
+    /** The presets the user saved, newest first. */
+    val equalizerPresets: StateFlow<List<EqualizerPresetEntity>> = _equalizerPresets
+
+    fun setEqualizerPerOutput(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setEqualizerPerOutput(enabled) }
+    }
+
+    fun refreshAudioOutputs() = mediaPlayerHandler.player.refreshAudioOutputs()
 
     /**
      * Guards the collectors below against being started twice.
@@ -2237,20 +2496,10 @@ class SettingsViewModel(
                 dataStoreManager.equalizerType.collect { _equalizerType.emit(it) }
             }
             launch {
-                dataStoreManager.equalizerBands.collect { stored ->
-                    // Stored blank means flat. Short or malformed input is padded rather than
-                    // rejected, so a curve saved by a future build with more bands still loads.
-                    val parsed = stored.split(",").mapNotNull { it.trim().toFloatOrNull() }
-                    _equalizerBands.emit(
-                        List(EQUALIZER_BAND_COUNT) { parsed.getOrElse(it) { 0f } },
-                    )
-                }
+                equalizerRepository.settings.collect { _equalizer.value = it.copy(bandsDb = allEqualizerBands(it.bandsDb)) }
             }
             launch {
-                dataStoreManager.equalizerPreamp.collect { _equalizerPreamp.emit(it) }
-            }
-            launch {
-                dataStoreManager.equalizerAutoEqProfile.collect { _equalizerAutoEqProfile.emit(it) }
+                equalizerRepository.presets.collect { _equalizerPresets.value = it }
             }
         }
     }
@@ -2259,45 +2508,45 @@ class SettingsViewModel(
      * Store a whole curve at once.
      *
      * The whole list rather than one band at a time because a single drag sweeps across several
-     * bands, and because the per-band version had to read [_equalizerBands] to rebuild the list —
+     * bands, and because the per-band version had to read the stored curve to rebuild the list —
      * a value that only updates once the write has been through storage, so two edits in quick
      * succession could reinstate the first band's old gain.
      */
-    fun setEqualizerBands(bandsDb: List<Float>) {
-        viewModelScope.launch {
-            dataStoreManager.setEqualizerBands(bandsDb)
-        }
+    fun setEqualizerBands(
+        target: String?,
+        bandsDb: List<Float>,
+    ) {
+        viewModelScope.launch { equalizerRepository.update(target) { it.copy(bandsDb = bandsDb) } }
     }
 
-    /**
-     * Move the curve and its preamp together.
-     *
-     * These are two separate preference keys, so the player does briefly see one of them applied
-     * against the other's old value. The preamp goes first deliberately: that way the moment in
-     * between is the new headroom under the old curve — quieter — rather than a freshly boosted
-     * curve still running on the previous preset's headroom, which is the direction that clips.
-     */
+    /** Move the curve and its preamp together. */
     fun applyEqualizerPreset(
+        target: String?,
         bandsDb: List<Float>,
         preampDb: Float,
     ) {
-        viewModelScope.launch {
-            dataStoreManager.setEqualizerPreamp(preampDb)
-            dataStoreManager.setEqualizerBands(bandsDb)
-        }
+        viewModelScope.launch { equalizerRepository.update(target) { it.copy(bandsDb = bandsDb, preampDb = preampDb) } }
     }
 
-    fun setEqualizerPreamp(preampDb: Float) {
-        viewModelScope.launch {
-            dataStoreManager.setEqualizerPreamp(preampDb)
-        }
+    fun setEqualizerPreamp(
+        target: String?,
+        preampDb: Float,
+    ) {
+        viewModelScope.launch { equalizerRepository.update(target) { it.copy(preampDb = preampDb) } }
     }
 
-    fun resetEqualizer() {
-        viewModelScope.launch {
-            dataStoreManager.setEqualizerBands(List(EQUALIZER_BAND_COUNT) { 0f })
-            dataStoreManager.setEqualizerPreamp(0f)
-        }
+    fun resetEqualizer(target: String?) = applyEqualizerPreset(target, allEqualizerBands(emptyList()), 0f)
+
+    fun saveEqualizerPreset(
+        name: String,
+        bandsDb: List<Float>,
+        preampDb: Float,
+    ) {
+        viewModelScope.launch { equalizerRepository.savePreset(name, bandsDb, preampDb) }
+    }
+
+    fun deleteEqualizerPreset(name: String) {
+        viewModelScope.launch { equalizerRepository.deletePreset(name) }
     }
 
     private var _delayEnabled: MutableStateFlow<Boolean> = MutableStateFlow(false)
@@ -2326,6 +2575,9 @@ class SettingsViewModel(
 
     private var _reverbMix: MutableStateFlow<Float> = MutableStateFlow(DEFAULT_REVERB_MIX)
     val reverbMix: StateFlow<Float> = _reverbMix
+
+    private val _toneSettings = MutableStateFlow(ToneSettings())
+    val toneSettings: StateFlow<ToneSettings> = _toneSettings
 
     /**
      * Guards the effect collectors the same way [equalizerCollectorsStarted] guards the curve's.
@@ -2358,7 +2610,77 @@ class SettingsViewModel(
             launch { dataStoreManager.eightDEnabled.collect { _eightDEnabled.value = it == DataStoreManager.TRUE } }
             launch { dataStoreManager.eightDDirection.collect { _eightDDirection.value = EightDDirection.fromStored(it) } }
             launch { dataStoreManager.eightDPeriodSeconds.collect { _eightDPeriodSeconds.value = EightDEffect.normalizePeriod(it) } }
+            launch { dataStoreManager.modulationEnabled.collect { on -> _toneSettings.update { it.copy(modulationOn = on) } } }
+            launch { dataStoreManager.modulationType.collect { type -> _toneSettings.update { it.copy(modulation = it.modulation.copy(type = type)) } } }
+            launch { dataStoreManager.modulationSpeedHz.collect { hz -> _toneSettings.update { it.copy(modulation = it.modulation.copy(speedHz = hz)) } } }
+            launch { dataStoreManager.modulationDepth.collect { depth -> _toneSettings.update { it.copy(modulation = it.modulation.copy(depth = depth)) } } }
+            launch { dataStoreManager.modulationMix.collect { mix -> _toneSettings.update { it.copy(modulation = it.modulation.copy(mix = mix)) } } }
+            launch { dataStoreManager.distortionEnabled.collect { on -> _toneSettings.update { it.copy(distortionOn = on) } } }
+            launch { dataStoreManager.distortionAmount.collect { amount -> _toneSettings.update { it.copy(distortion = amount) } } }
+            launch { dataStoreManager.crossfeedEnabled.collect { on -> _toneSettings.update { it.copy(crossfeedOn = on) } } }
+            launch { dataStoreManager.crossfeedLevel.collect { level -> _toneSettings.update { it.copy(crossfeed = level) } } }
+            launch { dataStoreManager.nightModeEnabled.collect { on -> _toneSettings.update { it.copy(nightOn = on) } } }
+            launch { dataStoreManager.nightModeLevel.collect { level -> _toneSettings.update { it.copy(night = level) } } }
+            launch { dataStoreManager.outputMixEnabled.collect { on -> _toneSettings.update { it.copy(outputMixOn = on) } } }
+            launch { dataStoreManager.outputMono.collect { mono -> _toneSettings.update { it.copy(outputMix = it.outputMix.copy(mono = mono)) } } }
+            launch { dataStoreManager.outputBalance.collect { balance -> _toneSettings.update { it.copy(outputMix = it.outputMix.copy(balance = balance)) } } }
         }
+    }
+
+    fun setModulationEnabled(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setModulationEnabled(enabled) }
+    }
+
+    fun setModulationType(type: ModulationType) {
+        viewModelScope.launch { dataStoreManager.setModulationType(type) }
+    }
+
+    fun setModulationSpeedHz(speedHz: Float) {
+        viewModelScope.launch { dataStoreManager.setModulationSpeedHz(speedHz) }
+    }
+
+    fun setModulationDepth(depth: Float) {
+        viewModelScope.launch { dataStoreManager.setModulationDepth(depth) }
+    }
+
+    fun setModulationMix(mix: Float) {
+        viewModelScope.launch { dataStoreManager.setModulationMix(mix) }
+    }
+
+    fun setDistortionEnabled(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setDistortionEnabled(enabled) }
+    }
+
+    fun setDistortionAmount(amount: Float) {
+        viewModelScope.launch { dataStoreManager.setDistortionAmount(amount) }
+    }
+
+    fun setCrossfeedEnabled(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setCrossfeedEnabled(enabled) }
+    }
+
+    fun setCrossfeedLevel(level: CrossfeedLevel) {
+        viewModelScope.launch { dataStoreManager.setCrossfeedLevel(level) }
+    }
+
+    fun setNightModeEnabled(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setNightModeEnabled(enabled) }
+    }
+
+    fun setNightModeLevel(level: NightLevel) {
+        viewModelScope.launch { dataStoreManager.setNightModeLevel(level) }
+    }
+
+    fun setOutputMixEnabled(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setOutputMixEnabled(enabled) }
+    }
+
+    fun setOutputMono(mono: Boolean) {
+        viewModelScope.launch { dataStoreManager.setOutputMono(mono) }
+    }
+
+    fun setOutputBalance(balance: Float) {
+        viewModelScope.launch { dataStoreManager.setOutputBalance(balance) }
     }
 
     fun setEightDEnabled(enabled: Boolean) {
@@ -2658,6 +2980,29 @@ expect fun changeLanguageNative(code: String)
 
 /** Number of equalizer bands, matching the ISO centres the desktop backend installs. */
 const val EQUALIZER_BAND_COUNT = 10
+
+/**
+ * A stored curve with every band present. Blank means flat, and a short or malformed one is padded rather
+ * than rejected, so a curve saved by a future build with more bands still loads.
+ */
+fun allEqualizerBands(bandsDb: List<Float>): List<Float> = List(EQUALIZER_BAND_COUNT) { bandsDb.getOrElse(it) { 0f } }
+
+/**
+ * Chorus/flanger, distortion, crossfeed, night mode and mono/balance as Settings shows them: a switch
+ * each, and values that outlive it. These start on the defaults `DataStoreManagerImpl` falls back to.
+ */
+data class ToneSettings(
+    val modulationOn: Boolean = false,
+    val modulation: ModulationEffect = ModulationEffect(ModulationType.CHORUS, speedHz = 0.8f, depth = 0.4f, mix = 0.5f),
+    val distortionOn: Boolean = false,
+    val distortion: Float = 0.3f,
+    val crossfeedOn: Boolean = false,
+    val crossfeed: CrossfeedLevel = CrossfeedLevel.MEDIUM,
+    val nightOn: Boolean = false,
+    val night: NightLevel = NightLevel.MEDIUM,
+    val outputMixOn: Boolean = false,
+    val outputMix: OutputMix = OutputMix(mono = true, balance = 0f),
+)
 
 /** Band centre labels, for display only — the backend owns the actual frequencies. */
 val EQUALIZER_BAND_LABELS = listOf("31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")

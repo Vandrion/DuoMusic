@@ -25,6 +25,7 @@ import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import com.maxrave.simpmusic.viewModel.base.demoteDownloadedContainers
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import org.koin.core.component.inject
 import java.io.File
@@ -55,6 +56,8 @@ import simpmusic.composeapp.generated.resources.playlist
 import simpmusic.composeapp.generated.resources.removed_download
 import simpmusic.composeapp.generated.resources.wrapped_recap_month
 import simpmusic.composeapp.generated.resources.wrapped_recap_month_year
+import com.maxrave.domain.data.entities.PendingDownloadEntity
+import kotlinx.coroutines.flow.combine
 
 class LibraryDynamicPlaylistViewModel(
     private val songRepository: SongRepository,
@@ -160,6 +163,16 @@ class LibraryDynamicPlaylistViewModel(
     private val _listReplayMixSong: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
     val listReplayMixSong: StateFlow<List<SongEntity>> get() = _listReplayMixSong
 
+    /** What the card at the top of Downloaded shows: downloads running, paused, failed. */
+    data class DownloadStatus(
+        val active: Int = 0,
+        val paused: Int = 0,
+        val failed: Int = 0,
+    )
+
+    private val _downloadStatus = MutableStateFlow(DownloadStatus())
+    val downloadStatus: StateFlow<DownloadStatus> get() = _downloadStatus
+
     init {
         getFavoriteSong()
         getFollowedArtist()
@@ -244,7 +257,6 @@ class LibraryDynamicPlaylistViewModel(
         viewModelScope.launch { downloadUtils.retryDownload(videoId) }
     }
 
-    /** 重新下载已完成的(覆盖语义:删旧文件+重新入队,同三点菜单) */
     fun redownload(videoId: String) {
         viewModelScope.launch {
             val song = songRepository.getSongById(videoId).firstOrNull() ?: return@launch
@@ -260,7 +272,6 @@ class LibraryDynamicPlaylistViewModel(
         }
     }
 
-    /** 视频视角重下(2026-10 CR P1-2):只删视频重新下视频,音频不动 */
     fun redownloadVideo(videoId: String) {
         if (videoId.startsWith(NETEASE_MV_MEDIA_ID_PREFIX)) {
             sharedViewModel.downloadMvFile(videoId)
@@ -273,9 +284,6 @@ class LibraryDynamicPlaylistViewModel(
         }
     }
 
-    /** 删除:文件式=删文件+Room;旧缓存条目引擎内分流走原 removeDownload。
-     *  MV 直写在途必须先停协程——removeDownload 只清 Room/文件,管不到写文件的
-     *  协程,完成回写会把删掉的行原样复活(批量删除逐个走这里,同享此防线) */
     fun deleteDownload(videoId: String) {
         if (videoId.startsWith(NETEASE_MV_MEDIA_ID_PREFIX)) sharedViewModel.cancelMvDownload(videoId)
         viewModelScope.launch {
@@ -289,15 +297,11 @@ class LibraryDynamicPlaylistViewModel(
         }
     }
 
-    fun pauseAllDownloads() = downloadUtils.pauseAllActiveDownloads()
-
-    fun resumeAllDownloads() = downloadUtils.resumeAllPausedDownloads()
-
-    fun retryFailedDownloads() {
-        downloadManagementRows.value.filter { row ->
-            row.song.videoId.startsWith(NETEASE_MV_MEDIA_ID_PREFIX) && row.videoStatus == DownloadEntryStatus.FAILED
-        }.forEach { sharedViewModel.downloadMvFile(it.song.videoId) }
-        viewModelScope.launch { downloadUtils.retryAllFailedDownloads() }
+    fun removeFromCache(videoId: String) {
+        viewModelScope.launch {
+            cacheRepository.removeCachedSong(videoId)
+            getCachedSong()
+        }
     }
 
     private fun getFavoriteSong() {
@@ -633,6 +637,17 @@ class LibraryDynamicPlaylistViewModel(
      * 目标列表 = cachedSongs(播放器完整缓存,行的 DB 数据与已下载同源),队列不挂 playlistId
      * ——无尽开关开着时到尾同样由无尽钩子转电台续播,与已下载队列同语义
      */
+    fun pauseAllDownloads() = downloadUtils.pauseAllActiveDownloads()
+
+    fun resumeAllDownloads() = downloadUtils.resumeAllPausedDownloads()
+
+    fun retryFailedDownloads() {
+        downloadManagementRows.value.filter { row ->
+            row.song.videoId.startsWith(NETEASE_MV_MEDIA_ID_PREFIX) && row.videoStatus == DownloadEntryStatus.FAILED
+        }.forEach { sharedViewModel.downloadMvFile(it.song.videoId) }
+        viewModelScope.launch { downloadUtils.retryAllFailedDownloads() }
+    }
+
     fun playAllCached() {
         val targetList = _cachedSongs.value
         val firstTrack = targetList.firstOrNull() ?: return

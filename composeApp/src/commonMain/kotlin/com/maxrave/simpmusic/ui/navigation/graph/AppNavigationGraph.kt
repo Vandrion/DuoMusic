@@ -5,12 +5,21 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.maxrave.simpmusic.Platform
+import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,6 +59,21 @@ import com.maxrave.simpmusic.ui.screen.library.MixForYouScreen
 import com.maxrave.simpmusic.ui.screen.other.SearchScreen
 import com.maxrave.simpmusic.ui.screen.player.FullscreenPlayer
 
+internal inline fun <reified T : Any> NavGraphBuilder.screen(
+    crossinline content: @Composable (NavBackStackEntry) -> Unit,
+) {
+    composable<T> { entry ->
+        if (getPlatform() == Platform.Android) {
+            // Predictive back scales the destination. Its background must move with it.
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                content(entry)
+            }
+        } else {
+            content(entry)
+        }
+    }
+}
+
 @Composable
 @ExperimentalMaterial3Api
 @ExperimentalFoundationApi
@@ -79,7 +103,7 @@ fun AppNavigationGraph(
         },
     ) {
         // Bottom bar destinations
-        composable<HomeDestination> {
+        screen<HomeDestination> {
             // YT 用 YT 的页面,网易用网易的(独立页,上游 HomeScreen 零改动)
             val sharedViewModel: SharedViewModel = koinInject()
             val selectedSource by sharedViewModel.selectedSource.collectAsStateWithLifecycle()
@@ -152,12 +176,12 @@ fun AppNavigationGraph(
                 title = data.title,
             )
         }
-        composable<SearchDestination> {
+        screen<SearchDestination> {
             SearchScreen(
                 navController = navController,
             )
         }
-        composable<LibraryDestination> {
+        screen<LibraryDestination> {
             LibraryScreen(
                 innerPadding = innerPadding,
                 navController = navController,
@@ -166,7 +190,7 @@ fun AppNavigationGraph(
         }
         // Reachable as a tab while signed in to YouTube (YT mixes) or NetEase (私人FM);
         // 按音源分流,与 HomeDestination 同款
-        composable<MixForYouDestination> {
+        screen<MixForYouDestination> {
             val sharedViewModel: SharedViewModel = koinInject()
             val selectedSource by sharedViewModel.selectedSource.collectAsStateWithLifecycle()
             if (selectedSource == MusicSource.NETEASE.name) {
@@ -185,7 +209,7 @@ fun AppNavigationGraph(
         // ForceDarkContent for the same reason as album/playlist/artist: the page background comes
         // from the artwork via toImmersiveBackground(), which always lands dark, so the light
         // theme's dark-on-light text and icons would be unreadable on it.
-        composable<AnalyticsDestination> {
+        screen<AnalyticsDestination> {
             ForceDarkContent {
                 AnalyticsScreen(
                     navController = navController,
@@ -197,7 +221,7 @@ fun AppNavigationGraph(
         // gate on local tracking. ForceDarkContent for a different reason than Analytics: the reel
         // is drawn on its own near-black ground whatever the user's theme is, because it is an
         // event and because every card is also a share image that has to survive leaving the app.
-        composable<WrappedDestination> {
+        screen<WrappedDestination> {
             ForceDarkContent {
                 WrappedScreen(
                     navController = navController,
@@ -209,7 +233,7 @@ fun AppNavigationGraph(
                 )
             }
         }
-        composable<FullscreenDestination> {
+        screen<FullscreenDestination> {
             ForceDarkContent {
                 FullscreenPlayer(
                     navController,

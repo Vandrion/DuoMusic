@@ -7,11 +7,7 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -73,10 +69,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -109,9 +103,7 @@ import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.heartBurst
 import com.maxrave.simpmusic.ui.component.rememberHeartBurstState
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
-import com.maxrave.simpmusic.ui.icon.AddCircleOutline
-import com.maxrave.simpmusic.ui.icon.CheckCircle
-import com.maxrave.simpmusic.ui.icon.Comment
+import com.maxrave.simpmusic.ui.icon.CommentOutline
 import com.maxrave.simpmusic.ui.icon.Favorite
 import com.maxrave.simpmusic.ui.icon.FavoriteBorder
 import com.maxrave.simpmusic.ui.icon.Headphones
@@ -137,7 +129,6 @@ import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.radio_mix_upper
 import simpmusic.composeapp.generated.resources.audio_output
-import simpmusic.composeapp.generated.resources.crossfading
 import simpmusic.composeapp.generated.resources.now_playing_upper
 
 /**
@@ -560,7 +551,7 @@ private fun NowPlayingM3ExpressiveLayout(
                                     },
                             ) {
                                 ExpressiveTrackInfoRow(state = state, actions = actions)
-                                if (getPlatform() == Platform.Android) {
+                                if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
                                     ExpressivePlaybackControls(
                                         state = state,
                                         actions = actions,
@@ -841,6 +832,21 @@ internal fun ExpressiveTrackInfoRow(
                 }
             }
         }
+        if (state.isUserLoggedIn) {
+            Spacer(modifier = Modifier.size(12.dp))
+            IconButton(
+                onClick = { actions.onAddToYouTubeLiked() },
+                shape = CircleShape,
+                colors =
+                    IconButtonDefaults.iconButtonColors(
+                        containerColor = colorScheme.surfaceContainerHigh,
+                        contentColor = colorScheme.onSurface,
+                    ),
+                modifier = Modifier.size(48.dp),
+            ) {
+                YouTubeLikedGlyph(liked = state.likeStatus, pending = state.youTubeLikePending, videoId = state.videoId)
+            }
+        }
         Spacer(modifier = Modifier.size(8.dp))
         // 播客节目由 SharedViewModel 分流到 A_DJ_1_ 资源赞。
         run {
@@ -888,7 +894,7 @@ internal fun ExpressiveTrackInfoRow(
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                     Icon(
-                        imageVector = SimpIcons.Comment,
+                        imageVector = SimpIcons.CommentOutline,
                         contentDescription = "Comments",
                         tint = colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(24.dp),
@@ -928,10 +934,16 @@ internal fun ColumnScope.ExpressivePlaybackControls(
             progressFraction =
                 if (isScrubbing) {
                     scrubValue / 100f
-                } else if (timeline.total > 0L) {
-                    timeline.current.toFloat() / timeline.total
                 } else {
-                    0f
+                    // Crossfade handover (upstream): the outgoing song's bar runs back
+                    // to where the incoming one is instead of jumping.
+                    state.sliderHandover.shown(
+                        if (timeline.total > 0L) {
+                            timeline.current.toFloat() / timeline.total
+                        } else {
+                            0f
+                        },
+                    )
                 },
             isPlaying = state.controllerState.isPlaying,
             // Classic swaps the slider color to the rainbow while
@@ -979,51 +991,13 @@ internal fun ColumnScope.ExpressivePlaybackControls(
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Left,
         )
-        // Sweep head for the "Crossfading" shimmer, 0..1. Runs
-        // unconditionally: behind the crossfade check it would
-        // restart from zero each time the label appears (same
-        // rationale as the desktop MiniPlayer's crossfadeSweep).
-        val sweepTransition = rememberInfiniteTransition(label = "m3eCrossfadeSweep")
-        val crossfadeSweep by sweepTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec =
-                infiniteRepeatable(
-                    animation = tween(3200, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart,
-                ),
-            label = "m3eSweepHead",
+        CrossfadeLabel(
+            crossfading = timeline.isCrossfading,
+            outgoingCover = state.outgoingCover,
+            incomingCover = state.incomingCover,
+            style = typo().bodyMedium,
+            light = state.crossfadeLight,
         )
-        AnimatedVisibility(
-            enter = fadeIn(),
-            exit = fadeOut(),
-            visible = timeline.isCrossfading,
-        ) {
-            // Same effect as the desktop MiniPlayer label: a
-            // highlight sweeping through the glyphs via a text
-            // brush — no overlay, no clipping.
-            val shimmerSpan = 140f
-            val shimmerHead = crossfadeSweep * (shimmerSpan * 3f) - shimmerSpan
-            val labelColor = typo().bodyMedium.color
-            Text(
-                text = stringResource(Res.string.crossfading),
-                style =
-                    typo().bodyMedium.copy(
-                        brush =
-                            Brush.horizontalGradient(
-                                0f to labelColor.copy(alpha = 0.45f),
-                                // The sweep head is PURE white, not the resting label colour — the label
-                                // colour is an adaptive grey, and a grey gleam reads as no gleam at all.
-                                0.5f to Color.White,
-                                1f to labelColor.copy(alpha = 0.45f),
-                                startX = shimmerHead,
-                                endX = shimmerHead + shimmerSpan,
-                                tileMode = TileMode.Clamp,
-                            ),
-                    ),
-                textAlign = TextAlign.Center,
-            )
-        }
         Text(
             text = timeline.lengthLabel(),
             style = typo().bodyMedium,

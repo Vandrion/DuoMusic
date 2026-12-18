@@ -128,6 +128,7 @@ import simpmusic.composeapp.generated.resources.wrapped_recap_subtitle
 import simpmusic.composeapp.generated.resources.your_top_albums
 import simpmusic.composeapp.generated.resources.your_top_artists
 import simpmusic.composeapp.generated.resources.your_top_tracks
+import com.maxrave.simpmusic.ui.component.DownloadStatusCard
 
 @Composable
 @ExperimentalMaterial3Api
@@ -140,6 +141,7 @@ fun LibraryDynamicPlaylistScreen(
     sharedViewModel: SharedViewModel = koinInject(),
 ) {
     val nowPlayingVideoId by viewModel.nowPlayingVideoId.collectAsStateWithLifecycle()
+    val downloadStatus by viewModel.downloadStatus.collectAsStateWithLifecycle()
 
     var chosenSong: SongEntity? by remember { mutableStateOf(null) }
     var showBottomSheet by rememberSaveable { mutableStateOf(false) }
@@ -201,7 +203,11 @@ fun LibraryDynamicPlaylistScreen(
         // A top list opened from an older period. This screen gets its own analytics view model,
         // which starts on the latest period, so without this every older period opened as the
         // newest one.
-        parsed.topListRange()?.let { (start, end) -> analyticsViewModel.showRange(start, end) }
+        // A list opened from a custom range carries no range name (dayRange is null) and counts to the
+        // last millisecond of its day, as Analytics does for that range.
+        parsed.topListRange()?.let { (start, end) ->
+            analyticsViewModel.showRange(start, end, wholeLastSecond = parsed.topListDayRange() == null)
+        }
     }
 
     // Keyed on the downloaded list as well: a download removed while searching has to leave the
@@ -406,7 +412,9 @@ fun LibraryDynamicPlaylistScreen(
                 else -> {}
             }
         } else {
-            items(
+            // Read before the status card below: this `when` relies on the `if` chain around it having
+            // ruled out the other types, which a statement in between can hide from the compiler.
+            val songs =
                 when (type) {
                     LibraryDynamicPlaylistType.Favorite -> {
                         if (query.isNotEmpty() && showSearchBar) {
@@ -467,7 +475,21 @@ fun LibraryDynamicPlaylistScreen(
                             artistLiked
                         }
                     }
-                },
+                }
+            if (type == LibraryDynamicPlaylistType.Downloaded) {
+                item(key = "download_status") {
+                    DownloadStatusCard(
+                        active = downloadStatus.active,
+                        paused = downloadStatus.paused,
+                        failed = downloadStatus.failed,
+                        onPauseAll = viewModel::pauseAllDownloads,
+                        onResume = viewModel::resumeAllDownloads,
+                        onRetry = viewModel::retryFailedDownloads,
+                    )
+                }
+            }
+            items(
+                songs,
                 key = { it.hashCode() },
             ) { song ->
                 SongFullWidthItems(

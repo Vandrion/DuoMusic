@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.screen.other
 
+import com.maxrave.simpmusic.ui.component.share.ShareCardItem
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
@@ -1662,6 +1663,12 @@ fun PlaylistScreen(
                             } else {
                                 null
                             },
+                        shareCard =
+                            ShareCardItem(
+                                title = data.title,
+                                subtitle = listOf(stringResource(Res.string.playlist), data.author.name).filter { it.isNotBlank() }.joinToString(" · "),
+                                artworkUrl = data.thumbnail,
+                            ),
                     )
                 }
                 AnimatedVisibility(

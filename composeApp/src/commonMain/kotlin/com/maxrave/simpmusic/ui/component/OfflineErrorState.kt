@@ -20,16 +20,27 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.manager.NetworkPrefs
+import com.maxrave.ktorext.network.AppNetwork
 import com.maxrave.simpmusic.ui.icon.CloudOff
 import com.maxrave.simpmusic.ui.icon.YouTubeMusic
 import com.maxrave.simpmusic.ui.icon.Download
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.typo
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.home_offline_subtitle
 import simpmusic.composeapp.generated.resources.home_offline_title
@@ -38,6 +49,9 @@ import simpmusic.composeapp.generated.resources.home_login_required_subtitle
 import simpmusic.composeapp.generated.resources.home_login_required_title
 import simpmusic.composeapp.generated.resources.listen_to_downloaded
 import simpmusic.composeapp.generated.resources.retry
+import simpmusic.composeapp.generated.resources.offline_only
+import simpmusic.composeapp.generated.resources.offline_only_home_message
+import simpmusic.composeapp.generated.resources.turn_off
 
 /**
  * Spotify-style minimal offline / error state shown on the Home tab when
@@ -58,6 +72,9 @@ fun OfflineErrorState(
     // 非空=登录引导形态(YT 未登录时主页的空数据不是网络错误——YTM 服务端不吐游客
     // browse 内容,别再显示"无法连接"误导;主按钮换成去登录)
     onLogIn: (() -> Unit)? = null,
+    // Downloaded music only is on: the same layout, but the main action opens the downloads and the
+    // second one turns the mode off. [onRetry] then carries "Turn off".
+    offlineOnly: Boolean = false,
 ) {
     Box(
         modifier = modifier
@@ -83,7 +100,11 @@ fun OfflineErrorState(
             Text(
                 text =
                     stringResource(
-                        if (onLogIn != null) Res.string.home_login_required_title else Res.string.home_offline_title,
+                        when {
+                            onLogIn != null -> Res.string.home_login_required_title
+                            offlineOnly -> Res.string.offline_only
+                            else -> Res.string.home_offline_title
+                        },
                     ),
                 style = typo().titleLarge,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -93,7 +114,11 @@ fun OfflineErrorState(
             Text(
                 text =
                     stringResource(
-                        if (onLogIn != null) Res.string.home_login_required_subtitle else Res.string.home_offline_subtitle,
+                        when {
+                            onLogIn != null -> Res.string.home_login_required_subtitle
+                            offlineOnly -> Res.string.offline_only_home_message
+                            else -> Res.string.home_offline_subtitle
+                        },
                     ),
                 style = typo().bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
@@ -101,7 +126,14 @@ fun OfflineErrorState(
             )
             Spacer(modifier = Modifier.height(28.dp))
             Button(
-                onClick = if (onLogIn != null) onLogIn else onRetry,
+                onClick =
+                    if (onLogIn != null) {
+                        onLogIn
+                    } else if (offlineOnly) {
+                        onOpenDownloaded
+                    } else {
+                        onRetry
+                    },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
@@ -112,31 +144,62 @@ fun OfflineErrorState(
                 Text(
                     text =
                         stringResource(
-                            if (onLogIn != null) Res.string.log_in else Res.string.retry,
+                            when {
+                                onLogIn != null -> Res.string.log_in
+                                offlineOnly -> Res.string.listen_to_downloaded
+                                else -> Res.string.retry
+                            },
                         ),
                     color = MaterialTheme.colorScheme.background,
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))
             TextButton(
-                onClick = onOpenDownloaded,
+                onClick = if (offlineOnly) onRetry else onOpenDownloaded,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.textButtonColors(
                     contentColor = MaterialTheme.colorScheme.onBackground,
                 ),
             ) {
-                Icon(
-                    imageVector = SimpIcons.Download,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
+                if (!offlineOnly) {
+                    Icon(
+                        imageVector = SimpIcons.Download,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
                 Text(
-                    text = stringResource(Res.string.listen_to_downloaded),
+                    text = stringResource(if (offlineOnly) Res.string.turn_off else Res.string.listen_to_downloaded),
                     color = MaterialTheme.colorScheme.onBackground,
                 )
             }
         }
     }
+}
+
+/**
+ * Sign-in pages load the web in a WebView, which does not go through the app's network layer, so while
+ * "Downloaded music only" is on they are not opened: Home's own offline screen stands in, with its
+ * "Turn off" button.
+ */
+@Composable
+fun OfflineOnlyGate(
+    onOpenDownloaded: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val offlineOnly by remember { AppNetwork.settings.map { it.offlineOnly }.distinctUntilChanged() }
+        .collectAsState(AppNetwork.current.offlineOnly)
+    if (!offlineOnly) {
+        content()
+        return
+    }
+    val dataStoreManager = koinInject<DataStoreManager>()
+    val scope = rememberCoroutineScope()
+    OfflineErrorState(
+        offlineOnly = true,
+        onRetry = { scope.launch { dataStoreManager.putString(NetworkPrefs.OFFLINE_ONLY, DataStoreManager.Values.FALSE) } },
+        onOpenDownloaded = onOpenDownloaded,
+    )
 }

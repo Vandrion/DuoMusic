@@ -49,6 +49,7 @@ import com.maxrave.simpmusic.viewModel.base.BatchDownloadSong
 import com.maxrave.simpmusic.viewModel.base.demoteDownloadedContainers
 import com.maxrave.simpmusic.viewModel.base.removeExclusiveTrackDownloads
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -112,6 +113,7 @@ import simpmusic.composeapp.generated.resources.shuffle_not_available
 import simpmusic.composeapp.generated.resources.synced
 import simpmusic.composeapp.generated.resources.syncing
 import simpmusic.composeapp.generated.resources.view_count
+import com.maxrave.ktorext.network.AppNetwork
 
 class PlaylistViewModel(
     private val songRepository: SongRepository,
@@ -659,10 +661,15 @@ class PlaylistViewModel(
                                         launch {
                                             val listSongs = songRepository.getSongsByListVideoId(tracks.toListVideoId()).firstOrNull() ?: emptyList()
                                             if (liveState == STATE_DOWNLOADED && listSongs.isNotEmpty()) {
-                                                listSongs.filter { it.downloadState != STATE_DOWNLOADED }.let { notDownloaded ->
+                                                // A song waiting for Resume or Retry is the user's to restart, not this screen's.
+                                                val waiting = songRepository.getPendingDownloads().first().mapTo(HashSet()) { it.videoId }
+                                                listSongs.filter { it.downloadState != STATE_DOWNLOADED && it.videoId !in waiting }.let { notDownloaded ->
                                                     if (notDownloaded.isNotEmpty()) {
-                                                        downloadTracks(notDownloaded.map { it.videoId })
-                                                        updatePlaylistDownloadState(id, STATE_DOWNLOADING)
+                                                        // Downloaded music only holds every automatic download: the missing songs wait.
+                                                        if (!AppNetwork.current.offlineOnly) {
+                                                            downloadTracks(notDownloaded.map { it.videoId })
+                                                            updatePlaylistDownloadState(id, STATE_DOWNLOADING)
+                                                        }
                                                     } else {
                                                         updatePlaylistDownloadState(id, STATE_DOWNLOADED)
                                                     }

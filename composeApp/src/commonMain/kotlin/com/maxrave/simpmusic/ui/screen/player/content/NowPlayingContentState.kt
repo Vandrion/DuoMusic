@@ -340,6 +340,9 @@ class NowPlayingContentState(
     // flow is the only timeline channel — the widgets that actually render position (the three
     // styles' playback controls, the Apple lyric strip's sweep) collect it inside themselves.
     val timelineFlow: StateFlow<TimeLine>,
+    val likeStatus: Boolean,
+    // The add-to-YouTube-Liked request is still waiting for YouTube.
+    val youTubeLikePending: Boolean,
     val castState: GenericCastState,
     val shouldShowVideo: Boolean,
     /** 当前歌曲是否来自网易；用于元数据加载前也能立即应用源特有 UI 规则。 */
@@ -391,6 +394,14 @@ class NowPlayingContentState(
     val spotShadowColor: Color,
     val gradientOffset: GradientOffset,
     val sliderTrackColor: Color,
+    /** The colour of the light in the "Crossfading" label, from the cover. */
+    val crossfadeLight: State<Color>,
+    /** The covers of the crossfade that is running, or of the last one. */
+    val outgoingCover: String?,
+    val incomingCover: String?,
+    val sliderValue: Float,
+    /** Draws the bar from the outgoing song's length to this one's: a slider shows `sliderHandover.shown(sliderValue / 100f)`. */
+    val sliderHandover: SliderHandover,
     val currentLyricLineIndex: Int,
     val showControlLayout: Boolean,
     val controlLayoutAlpha: Float,
@@ -457,9 +468,13 @@ class NowPlayingContentActions(
      * 重新生成后才从旧色动画到新色——滑切瞬间背景会出现旧色平台。
      */
     val onSnapPaletteColor: (Color) -> Unit = {},
+    val onSliderChange: (Float) -> Unit = {},
+    val onSliderChangeFinished: () -> Unit = {},
     val onToggleControls: () -> Unit,
     val onNavigateToArtist: () -> Unit,
     val onOpenListenTogether: () -> Unit,
+    /** Upstream: adds the track to the user's YouTube "Liked Music" (glyph button next to the heart). */
+    val onAddToYouTubeLiked: () -> Unit = {},
     /** 网易歌:打开评论列表弹窗(详情卡评论数点击) */
     val onShowNeteaseComments: () -> Unit = {},
 

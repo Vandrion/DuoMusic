@@ -2,13 +2,8 @@ package com.maxrave.simpmusic.ui.screen.player.content.applemusic
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -58,7 +53,6 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -68,6 +62,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -87,9 +82,7 @@ import com.maxrave.simpmusic.ui.component.ValueSlider
 import com.maxrave.simpmusic.ui.component.heartBurst
 import com.maxrave.simpmusic.ui.component.rememberHeartBurstState
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
-import com.maxrave.simpmusic.ui.icon.AddCircleOutline
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
-import com.maxrave.simpmusic.ui.icon.CheckCircle
 import com.maxrave.simpmusic.ui.icon.FastForward
 import com.maxrave.simpmusic.ui.icon.FastRewind
 import com.maxrave.simpmusic.ui.icon.Favorite
@@ -109,14 +102,17 @@ import com.maxrave.simpmusic.ui.icon.Shuffle
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.VolumeDown
 import com.maxrave.simpmusic.ui.icon.VolumeUp
+import com.maxrave.simpmusic.ui.screen.player.content.CrossfadeLabel
+import com.maxrave.simpmusic.ui.screen.player.content.HandoverHalo
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentActions
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentState
+import com.maxrave.simpmusic.ui.screen.player.content.YouTubeLikedGlyph
+import com.maxrave.simpmusic.ui.screen.player.content.lineSwapSpec
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.UIEvent
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.crossfading
 import simpmusic.composeapp.generated.resources.live_badge
 import kotlin.math.roundToLong
 import org.koin.compose.koinInject
@@ -392,6 +388,24 @@ internal fun AppleMusicHeaderActions(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Upstream: ⊕ YouTube-liked glyph (signed in only) — the same add-to-"Liked Music"
+        // badge the other three styles carry beside their heart. Fork's heart below stays the
+        // like control (P0 single-heart); this one reflects YouTube's own answer directly.
+        if (state.isUserLoggedIn) {
+            // 40dp target around a 22dp glyph: a bare 22dp clickable is under half the Material
+            // minimum, on the row that gets tapped most.
+            Box(
+                modifier =
+                    Modifier
+                        .appleMusicPressInflate()
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .clickable { actions.onAddToYouTubeLiked() },
+                contentAlignment = Alignment.Center,
+            ) {
+                YouTubeLikedGlyph(liked = state.likeStatus, pending = state.youTubeLikePending, videoId = state.videoId, tint = Color.White)
+            }
+        }
         val likeBurst = rememberHeartBurstState()
         // 红心(星)=云端账号喜欢态;未登录源置灰,点击提示登录。
         // 图标 24dp=与同排评论/更多钮(AppleMusicGlyphButton 默认)视觉同大(2026-10-28 用户定案);
@@ -533,6 +547,8 @@ internal fun AppleMusicThinSlider(
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     onValueChangeFinished: (() -> Unit)? = null,
+    // Drawn under the track, whose height it is given, and outside the clip that would cut a light off.
+    halo: @Composable (Dp) -> Unit = {},
 ) {
     // The slider's "phồng" is a track that thickens while touched/dragged — same spring feel as
     // the button inflate, expressed the way a bar can.
@@ -563,21 +579,24 @@ internal fun AppleMusicThinSlider(
                 // keeps both ends of the bar equally round, and gives the played portion the flat
                 // right edge Apple's own bar has.
                 val fraction = value.coerceIn(0f, 1f)
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(trackHeight)
-                            .clip(RoundedCornerShape(percent = 50))
-                            .background(AppleMusicTrackInactive),
-                ) {
+                Box(contentAlignment = Alignment.CenterStart) {
+                    halo(trackHeight)
                     Box(
                         modifier =
                             Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(fraction)
-                                .background(activeColor),
-                    )
+                                .fillMaxWidth()
+                                .height(trackHeight)
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(AppleMusicTrackInactive),
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(fraction)
+                                    .background(activeColor),
+                        )
+                    }
                 }
             },
             thumb = {
@@ -648,61 +667,25 @@ internal fun AppleMusicTimesRow(
                 textAlign = TextAlign.Right,
             )
         }
-        // ONE slot holding two alternatives — and both of them stay composed, swapping on alpha
-        // rather than on presence. AnimatedVisibility removes its content from the LAYOUT, so the
-        // slot would take the height of whichever state was up, and with NEITHER showing (no
-        // quality known, not crossfading) it would collapse to nothing — every swap resizing this
-        // row and shoving the transport below it. Holding both keeps the height fixed. The
-        // cross-fade looks identical — alpha is what fadeIn/fadeOut animated anyway.
+        // ONE slot for two lines in turn. The quality line stays composed, at alpha 0 while the crossfade
+        // label has the slot or no quality is known, because it holds the slot's height: without it the row
+        // would be resized at every swap, shoving the transport below it.
         Box(contentAlignment = Alignment.Center) {
-            // Sweep head for the "Crossfading" shimmer, 0..1. Runs UNCONDITIONALLY — put behind the
-            // crossfade check it would restart from zero every time the label appears, which is the
-            // same reason the other two styles declare it outside their own visibility gate.
-            val sweepTransition = rememberInfiniteTransition(label = "appleMusicCrossfadeSweep")
-            val crossfadeSweep by sweepTransition.animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec =
-                    infiniteRepeatable(
-                        animation = tween(3200, easing = LinearEasing),
-                        repeatMode = RepeatMode.Restart,
-                    ),
-                label = "appleMusicSweepHead",
-            )
+            val crossfading = timeline.isCrossfading
             val quality = state.audioQualityLabel
-            val crossfadeLabelAlpha by animateFloatAsState(
-                targetValue = if (timeline.isCrossfading) 1f else 0f,
-                label = "appleMusicCrossfadeLabelAlpha",
-            )
+            val showsQuality = !crossfading && quality != null
             val qualityLabelAlpha by animateFloatAsState(
-                targetValue = if (!timeline.isCrossfading && quality != null) 1f else 0f,
+                targetValue = if (showsQuality) 1f else 0f,
+                animationSpec = lineSwapSpec(entering = showsQuality),
                 label = "appleMusicQualityLabelAlpha",
             )
-            Box(modifier = Modifier.alpha(crossfadeLabelAlpha)) {
-                // Identical treatment to Classic and M3 Expressive: a highlight swept through the
-                // glyphs with a text brush — no overlay, no clipping.
-                val shimmerSpan = 140f
-                val shimmerHead = crossfadeSweep * (shimmerSpan * 3f) - shimmerSpan
-                val labelColor = typography.times.color
-                Text(
-                    text = stringResource(Res.string.crossfading),
-                    style =
-                        typography.times.copy(
-                            brush =
-                                Brush.horizontalGradient(
-                                    0f to labelColor.copy(alpha = 0.45f),
-                                    // The sweep head is PURE white, not the resting label colour — that
-                                    // colour is an adaptive grey, and a grey gleam reads as no gleam.
-                                    0.5f to Color.White,
-                                    1f to labelColor.copy(alpha = 0.45f),
-                                    startX = shimmerHead,
-                                    endX = shimmerHead + shimmerSpan,
-                                    tileMode = TileMode.Clamp,
-                                ),
-                        ),
-                    textAlign = TextAlign.Center,
-                )
-            }
+            CrossfadeLabel(
+                crossfading = crossfading,
+                outgoingCover = state.outgoingCover,
+                incomingCover = state.incomingCover,
+                style = typography.times,
+                light = state.crossfadeLight,
+            )
             // The quality line: a small headphones glyph ahead of the stream's own figures,
             // bare on the page and dimmer than the times either side of it. The figures change
             // with the track and so crossfade in with it rather than snapping.
@@ -1109,12 +1092,32 @@ internal fun ColumnScope.AppleMusicPlaybackControls(
             value =
                 if (isScrubbing) {
                     scrubFraction
-                } else if (timeline.total > 0L) {
-                    timeline.current.toFloat() / timeline.total
                 } else {
-                    0f
+                    // Crossfade handover (upstream): the outgoing song's bar runs back
+                    // to where the incoming one is instead of jumping.
+                    state.sliderHandover.shown(
+                        if (timeline.total > 0L) timeline.current.toFloat() / timeline.total else 0f,
+                    )
                 },
             activeColor = if (timeline.isCrossfading) state.sliderTrackColor else AppleMusicTrackActive,
+            // The handover light running under the bar (upstream), fed the same raw
+            // fraction the bar's value derives from.
+            halo =
+                { height ->
+                    HandoverHalo(
+                        state.sliderHandover,
+                        fraction =
+                            if (isScrubbing) {
+                                scrubFraction
+                            } else if (timeline.total > 0L) {
+                                timeline.current.toFloat() / timeline.total
+                            } else {
+                                0f
+                            },
+                        height = height,
+                        light = state.crossfadeLight,
+                    )
+                },
             onValueChange = {
                 isScrubbing = true
                 scrubFraction = it
@@ -1180,7 +1183,7 @@ internal fun AppleMusicBottomCluster(
                 .padding(horizontal = if (compact) 16.dp else 20.dp)
                 .padding(top = topPadding),
     ) {
-        if (getPlatform() == Platform.Android) {
+        if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
             if (!transportOnly) {
                 // 上游抽取的共用控件(滑条 18dp 常量壳+时间行+传输行);compact 只收间距。
                 AppleMusicPlaybackControls(state = state, actions = actions, typography = typography)
@@ -1241,9 +1244,16 @@ internal fun AppleMusicBottomCluster(
         Spacer(
             modifier =
                 Modifier.height(
+                    if (getPlatform() == Platform.iOS) {
+                        // iOS has no navigation bar, only the home indicator's zone: Apple Music's own
+                        // caption ends about 27pt above the edge, i.e. inset 34 minus 7. Never below
+                        // 8dp, so a device without the indicator keeps a gap and the height never goes negative.
+                        (with(localDensity) { WindowInsets.systemBars.getBottom(localDensity).toDp() } - 7.dp).coerceAtLeast(8.dp)
+                    } else {
                     // Room under the caption, above the gesture bar — the owner asked for the whole
                     // block to sit higher than the bare inset put it.
-                    with(localDensity) { WindowInsets.systemBars.getBottom(localDensity).toDp() } + 36.dp,
+                    with(localDensity) { WindowInsets.systemBars.getBottom(localDensity).toDp() } + 36.dp
+                    },
                 ),
         )
     }

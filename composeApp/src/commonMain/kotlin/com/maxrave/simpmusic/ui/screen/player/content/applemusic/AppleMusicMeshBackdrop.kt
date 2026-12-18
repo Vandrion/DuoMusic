@@ -10,22 +10,36 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.maxrave.simpmusic.expect.ui.imageBitmapOf
 import com.maxrave.simpmusic.expect.ui.toReadableBitmap
 import com.maxrave.simpmusic.extension.smoothScrimBrush
+import com.maxrave.simpmusic.ui.component.blurred
+import com.maxrave.simpmusic.ui.component.drawStretched
+import com.maxrave.simpmusic.ui.component.softSigmaOf
+import com.maxrave.simpmusic.ui.component.softSizeOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
@@ -47,7 +61,7 @@ import kotlin.random.Random
  *    alone reads as a reflection on a cover with a face or a logo in it; the shift breaks that
  *    without putting any two colours side by side that were not neighbours in the artwork;
  *  - the grid is resampled to MESH_TEX with smoothstep, which is what makes it smooth. The blur only
- *    takes the last of the edge off.
+ *    takes the last of the edge off, once for each mesh and not on every frame (see BlurredPicture).
  * Proportions survive on purpose: a cover that is mostly black leaves a mostly black page.
  */
 
@@ -115,8 +129,27 @@ internal fun AppleMusicMeshBackdrop(
     var incoming by remember { mutableStateOf<AppleMusicMesh?>(null) }
     val fade = remember { Animatable(0f) }
 
+    var page by remember { mutableStateOf(IntSize.Zero) }
+    // The blurred page of each mesh in use. One that is missing is drawn as it is, under a live blur.
+    val softPages = remember { mutableStateMapOf<AppleMusicMesh, ImageBitmap>() }
+    val geometry = with(LocalDensity.current) { MeshGeometry(page, seam.toPx(), topHold.toPx(), MESH_BLUR.toPx()) }
+    val latestGeometry by rememberUpdatedState(geometry)
+
+    suspend fun soften(target: AppleMusicMesh) {
+        do {
+            val wanted = latestGeometry
+            if (wanted.page.width < 1 || wanted.page.height < 1) return
+            val soft = withContext(Dispatchers.Default) { runCatching { target.softPage(wanted) }.getOrNull() }
+            if (soft != null) softPages[target] = soft else softPages.remove(target)
+        } while (wanted != latestGeometry)
+    }
+    LaunchedEffect(geometry) {
+        listOfNotNull(shown, incoming).forEach { soften(it) }
+    }
+
     LaunchedEffect(mesh) {
         val next = mesh ?: return@LaunchedEffect
+        if (next !in softPages) soften(next)
         // A change mid-fade: what was fading in has been on screen a while, so it is what the new
         // one fades FROM. Restarting from the mesh before it would never let a quick skip settle.
         incoming?.let { shown = it }
@@ -132,29 +165,60 @@ internal fun AppleMusicMeshBackdrop(
         fade.animateTo(1f, tween(MESH_FADE_MS, easing = FastOutSlowInEasing))
         shown = next
         incoming = null
+        (softPages.keys - next).forEach { softPages.remove(it) }
     }
 
-    // (perf) No runtime blur: the texture is already smoothstep-resampled to MESH_TEX and the GPU
-    // bilinear-stretches it (FilterQuality.Low), which is smooth on its own. A full-screen 44dp
-    // RenderEffect blur re-ran on every re-record of this layer — the heaviest single cost on the
-    // page — for softness the resample already provides.
+    // The blur itself happens OFF screen, once per mesh (softPage), not per frame — the old
+    // full-screen RenderEffect re-ran on every layer re-record; this one does not. The modifier
+    // blur below only covers the gap until the softened bitmap is ready.
+    val softened = listOfNotNull(shown, incoming).all { it in softPages }
     Canvas(
         modifier =
             modifier
                 .fillMaxSize()
-                // Opaque floor: the page is a sheet over the rest of the app and every pixel of it
-                // has to be opaque.
-                .background(MeshFallback),
+                .onSizeChanged { page = it }
+                // Outside the blur, so it is an opaque floor the blur cannot thin out — the page is a
+                // sheet over the rest of the app and every pixel of it has to be opaque.
+                .background(MeshFallback)
+                // The default edge treatment clamps; Unbounded would fade alpha in from every edge and
+                // let the page underneath show through down the sides.
+                .then(if (softened) Modifier else Modifier.blur(MESH_BLUR)),
     ) {
-        val seamY = seam.toPx().coerceIn(0f, size.height)
-        val topHoldY = topHold.toPx().coerceIn(0f, seamY)
-        shown?.let { drawMesh(it, seamY, topHoldY, alpha = 1f) }
+        fun draw(
+            which: AppleMusicMesh,
+            alpha: Float,
+        ) {
+            val soft = softPages[which].takeIf { softened }
+            if (soft != null) drawStretched(soft, alpha) else drawMesh(which, seam.toPx(), topHold.toPx(), alpha)
+        }
+        shown?.let { draw(it, alpha = 1f) }
         // Read here, not in composition: an Animatable read in a draw lambda only redraws.
-        incoming?.let { drawMesh(it, seamY, topHoldY, alpha = fade.value) }
+        incoming?.let { draw(it, alpha = fade.value) }
         // Just enough to keep white text readable over a bright sleeve. The colours are the sleeve's
         // own, so a sleeve that ends dark should leave a dark page, not a greyed one.
         drawRect(brush = smoothScrimBrush(from = Color.Black.copy(alpha = 0.06f), to = Color.Black.copy(alpha = 0.30f)))
     }
+}
+
+/** What a mesh's page is laid out by, in pixels. */
+private data class MeshGeometry(
+    val page: IntSize,
+    val seamY: Float,
+    val topHoldY: Float,
+    val blur: Float,
+)
+
+/** This mesh laid out on the page at a fraction of its size and blurred there. */
+private fun AppleMusicMesh.softPage(geometry: MeshGeometry): ImageBitmap {
+    val soft = softSizeOf(geometry.page)
+    val scale = soft.height.toFloat() / geometry.page.height
+    val laidOut = ImageBitmap(soft.width, soft.height)
+    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(laidOut), Size(soft.width.toFloat(), soft.height.toFloat())) {
+        drawMesh(this@softPage, geometry.seamY * scale, geometry.topHoldY * scale, alpha = 1f)
+    }
+    val pixels = IntArray(soft.width * soft.height)
+    laidOut.readPixels(pixels)
+    return imageBitmapOf(pixels.blurred(soft.width, soft.height, softSigmaOf(geometry.blur, geometry.page), blackEdges = false), soft.width, soft.height)
 }
 
 private fun DrawScope.drawMesh(
@@ -165,7 +229,7 @@ private fun DrawScope.drawMesh(
 ) {
     if (alpha <= 0.001f) return
     val width = size.width.roundToInt()
-    val seam = seamY.roundToInt()
+    val seam = seamY.coerceIn(0f, size.height).roundToInt()
     val topHold = topHoldY.roundToInt().coerceIn(0, seam)
     if (topHold > 0) {
         drawImage(
@@ -380,6 +444,9 @@ private const val MESH_FLOOR = 0.045f
 // only drawn together for a blink (the crossfade draws both).
 // fork: mesh 保持去 blur(性能批次 gfxinfo A/B 实证,上游 44dp blur 是其 owner 口味)
 private const val MESH_FADE_MS = 300
+
+/** The mesh blur radius: baked into the softened bitmap once, and the modifier's fallback while it is not ready. */
+private val MESH_BLUR = 44.dp
 
 /** Drawn only until an artwork has been read. */
 private val MeshFallback = Color(0xFF121212)

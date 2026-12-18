@@ -2,6 +2,7 @@
 
 package com.maxrave.simpmusic.ui.screen.player
 
+import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -116,6 +117,7 @@ import com.maxrave.simpmusic.extension.rememberIsInPipMode
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.AddLyricsSheet
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
+import com.maxrave.simpmusic.ui.component.FindLyricsSheet
 import com.maxrave.simpmusic.ui.component.FullscreenLyricsContent
 import com.maxrave.simpmusic.ui.component.FullscreenLyricsSheet
 import com.maxrave.simpmusic.ui.component.CommentsBottomSheet
@@ -148,6 +150,9 @@ import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentState
 import com.maxrave.simpmusic.ui.screen.player.content.PlayerBackdropColor
 import com.maxrave.simpmusic.ui.screen.player.content.toAudioCodecLabel
 import com.maxrave.simpmusic.ui.screen.player.content.fullscreenCanvas
+import com.maxrave.simpmusic.ui.screen.player.content.rememberCrossfadeCovers
+import com.maxrave.simpmusic.ui.screen.player.content.rememberCrossfadeLight
+import com.maxrave.simpmusic.ui.screen.player.content.rememberSliderHandover
 import com.maxrave.simpmusic.ui.screen.player.content.toAudioQualityLabel
 import com.maxrave.simpmusic.viewModel.LyricsProvider
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetUIEvent
@@ -769,6 +774,7 @@ fun NowPlayingScreenContent(
         .collectAsStateWithLifecycle(initialValue = false)
     val likeStatus by sharedViewModel.likeStatus.collectAsStateWithLifecycle()
     val isDislikePending by sharedViewModel.isDislikePending.collectAsStateWithLifecycle()
+    val isYouTubeLikePending by sharedViewModel.isYouTubeLikePending.collectAsStateWithLifecycle()
 
     // Which Now Playing style renders the content layer (Settings → Now Playing style).
     val nowPlayingStyle by sharedViewModel
@@ -986,6 +992,8 @@ fun NowPlayingScreenContent(
     // can outlast the song, and Save must still go to this one; saveable, because a rotation or a
     // theme change recreates the activity mid-typing.
     var addLyricsFor by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    // The same for Find other lyrics, with the first artist only: a source searched for all of them finds less.
+    var findLyricsFor by rememberSaveable { mutableStateOf<List<String>?>(null) }
 
     var showInfoBottomSheet by rememberSaveable {
         mutableStateOf(false)
@@ -1069,8 +1077,18 @@ fun NowPlayingScreenContent(
             }
     }
 
-    // (perf) slider drag state moved into each style's playback controls — the shell no longer
-    // tracks the slider, so a 50 ms tick never reaches this file's composition at all.
+    // (perf) slider drag state moved into each style's playback controls — fork 的 50ms tick
+    // 不再直达本文件的组合(fork 管线见下)。上游 slider 接力特性重新在壳层放了一份 timeline
+    // 快照(timelineState)供 sliderHandover/封面对撞用,fork 并集吸收,不回退。
+
+    // The comments sheet reads the id off the media item instead: track is null whenever the item
+    // was not in the queue list at the moment it started, and comments exist for every track.
+    // (从下方 state 构造前上移:上游 slider 接力块的 rememberCrossfadeCovers 在这里就要用)
+    val commentsVideoId: String? =
+        nowPlayingState
+            ?.mediaItem
+            ?.let { if (it.isVideo()) it.mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO) else it.mediaId }
+            ?.takeIf { it.isNotEmpty() }
 
     // (perf) isCrossfading rides the 50 ms TimeLine object; mapped+distinct it only recomposes
     // this colour when a crossfade actually starts or ends. More importantly, the infinite hue
@@ -1103,6 +1121,40 @@ fun NowPlayingScreenContent(
         animationSpec = tween(300),
         label = "sliderCrossfadeColor",
     )
+    // 上游新增:壳层滑杆接力(sliderHandover)+切歌封面对撞(crossfadeCovers)。timelineState
+    // 快照专供下面两个上游效果;fork 的 50ms 管线(isCrossfading/歌词/进度)仍走
+    // sharedViewModel.timeline 的协程消费,不回退。
+    val timelineState by sharedViewModel.timeline.collectAsStateWithLifecycle()
+    var isSliding by rememberSaveable {
+        mutableStateOf(false)
+    }
+    var sliderValue by rememberSaveable {
+        mutableFloatStateOf(0f)
+    }
+    val sliderHandover = rememberSliderHandover()
+    LaunchedEffect(key1 = timelineState, key2 = isSliding) {
+        if (!isSliding) {
+            val newValue =
+                if (timelineState.total > 0L) {
+                    timelineState.current.toFloat() * 100 / timelineState.total.toFloat()
+                } else {
+                    0f
+                }
+            sliderHandover.onStep(before = sliderValue / 100f, now = newValue / 100f, crossfading = timelineState.isCrossfading)
+            sliderValue = newValue
+        }
+    }
+
+    val crossfadeLight = rememberCrossfadeLight { startColor.value }
+    val (outgoingCover, incomingCover) =
+        rememberCrossfadeCovers(crossfading = timelineState.isCrossfading, videoId = commentsVideoId) { offset ->
+            artworkQueue
+                .getOrNull(currentOrderIndex + offset)
+                ?.thumbnails
+                ?.maxByOrNull { it.width * it.height }
+                ?.url
+                ?: screenDataState.thumbnailURL.takeIf { offset == 0 }
+        }
 
     // Show ControlLayout Or Show Artist Badge
     var showHideControlLayout by rememberSaveable {
@@ -1218,19 +1270,13 @@ fun NowPlayingScreenContent(
         ?: mediaPlayerHandler.nowPlayingState.value.songEntity?.neteaseProgramId
         ?: mediaPlayerHandler.queueData.value?.data?.listTracks?.firstOrNull { it.videoId == nowPlayingVideoId }?.neteaseProgramId
     val isPodcastEpisode = mediaPlayerHandler.queueData.value?.data?.isNeteasePodcastQueue == true || playingProgramId != null
-    // The comments sheet reads the id off the media item instead: track is null whenever the item
-    // was not in the queue list at the moment it started, and comments exist for every track.
-    val commentsVideoId: String? =
-        nowPlayingState
-            ?.mediaItem
-            ?.let { if (it.isVideo()) it.mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO) else it.mediaId }
-            ?.takeIf { it.isNotEmpty() }
-
     val state =
         NowPlayingContentState(
             screenData = screenDataState,
             controllerState = controllerState,
             timelineFlow = sharedViewModel.timeline,
+            likeStatus = likeStatus == YouTubeLikeStatus.LIKE,
+            youTubeLikePending = isYouTubeLikePending,
             castState = castState,
             // MV:看 MV 语义即视频常显,不受"视频代替音频"设置门控
             shouldShowVideo = shouldShowVideo || isNeteaseMv ||
@@ -1271,6 +1317,11 @@ fun NowPlayingScreenContent(
             spotShadowColor = spotShadowColor,
             gradientOffset = gradientOffset,
             sliderTrackColor = sliderTrackColor,
+            crossfadeLight = crossfadeLight,
+            outgoingCover = outgoingCover,
+            incomingCover = incomingCover,
+            sliderValue = sliderValue,
+            sliderHandover = sliderHandover,
             currentLyricLineIndex = currentLyricLineIndex,
             showControlLayout = showHideControlLayout,
             controlLayoutAlpha = controlLayoutAlpha,
@@ -1313,6 +1364,17 @@ fun NowPlayingScreenContent(
                     startColor.animateTo(color, animationSpec = tween(220))
                     endColor.animateTo(PlayerBackdropColor, animationSpec = tween(220))
                 }
+            },
+            onSliderChange = { newValue ->
+                sliderHandover.stop()
+                isSliding = true
+                sliderValue = newValue
+            },
+            onSliderChangeFinished = {
+                isSliding = false
+                sharedViewModel.onUIEvent(
+                    UIEvent.UpdateProgress(sliderValue),
+                )
             },
             onToggleControls = {
                 showHideJob = true
@@ -1489,7 +1551,9 @@ fun NowPlayingScreenContent(
             },
             song = null, // Auto set now playing
             setSleepTimerEnable = true,
-            changeMainLyricsProviderEnable = true,
+            // 上游歌词来源 sheet(歌词供应商切换,fork 曾改名 changeMainLyricsProviderEnable,
+            // 合并回归上游参数名;网易歌恒走官方专线的入口守卫在 ModalBottomSheet 行内)
+            changeLyricsSourcesEnable = true,
             // 云盘当前曲删除入口(列表菜单同款行;确认弹窗在壳层,不可逆)。
             // 不可逆操作只认显式挂载标记(行在+标记非空=归属确凿):队列 ID 判定过宽
             // 会把后来插入的普通歌曲误露(拿普通歌曲 id 调 /cloud/del 语义未验证且
@@ -1510,6 +1574,11 @@ fun NowPlayingScreenContent(
                 } else {
                     null
                 },
+            // 上游新增:当前曲无歌词时"查找歌词"(提供者换源后重试)
+            onFindLyrics =
+                nowPlayingState?.songEntity?.let { song ->
+                    { findLyricsFor = arrayListOf(song.videoId, song.title, song.artistName?.firstOrNull().orEmpty()) }
+                },
             // Offered only once every provider and the offline cache came back empty for this song.
             onAddLyrics =
                 nowPlayingState
@@ -1528,7 +1597,7 @@ fun NowPlayingScreenContent(
                     isDislikePending -> YouTubeDislikeState.DISLIKING
                     else -> YouTubeDislikeState.DISLIKE
                 },
-            onYouTubeDislike = { videoId -> sharedViewModel.addToYouTubeDisliked(videoId) },
+            onYouTubeDislike = { videoId -> sharedViewModel.toggleYouTubeDislike(videoId) },
             // 三点菜单的"是云盘歌"信号(与删除回调分离,见调用方注释):旧队列快照
             // 删除隐藏但曲库门控照常;标记纪元队列里插入的普通歌按普通歌对待
             isCloudDiskSong = isCloudDiskSongForMenu,
@@ -1615,6 +1684,12 @@ fun NowPlayingScreenContent(
         InfoPlayerBottomSheet(
             onDismiss = {
                 showInfoBottomSheet = false
+            },
+            // A genre chip opens that genre's radio and closes Now Playing, like Queue and ⋯ here.
+            onOpenGenreRadio = { id ->
+                showInfoBottomSheet = false
+                navController.navigate(PlaylistDestination(playlistId = id))
+                onDismiss()
             },
         )
     }
@@ -1719,6 +1794,16 @@ fun NowPlayingScreenContent(
             artist = artist,
             onSave = { lyrics -> sharedViewModel.saveUserLyrics(videoId, lyrics) },
             onDismiss = { addLyricsFor = null },
+        )
+    }
+
+    findLyricsFor?.let { (videoId, title, artist) ->
+        FindLyricsSheet(
+            videoId = videoId,
+            songTitle = title,
+            artist = artist,
+            sharedViewModel = sharedViewModel,
+            onDismiss = { findLyricsFor = null },
         )
     }
 

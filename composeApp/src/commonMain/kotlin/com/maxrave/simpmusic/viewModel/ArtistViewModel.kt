@@ -4,6 +4,13 @@ import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
 import com.maxrave.data.repository.NeteaseArtistRadio
 import com.maxrave.domain.data.entities.ArtistEntity
+import kotlinx.datetime.LocalDate
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.combine
+import com.maxrave.domain.utils.toTrack
+import com.maxrave.domain.repository.AnalyticsRepository
+import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.browse.artist.Albums
 import com.maxrave.domain.data.model.browse.artist.ArtistBrowse
@@ -21,9 +28,7 @@ import com.maxrave.domain.data.model.streams.YouTubeWatchEndpoint
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
-import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.ArtistRepository
-import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.repository.LyricsCanvasRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.Resource
@@ -39,7 +44,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -61,6 +65,7 @@ class ArtistViewModel(
     private val artistRepository: ArtistRepository,
     private val songRepository: SongRepository,
     private val lyricsCanvasRepository: LyricsCanvasRepository,
+    private val analyticsRepository: AnalyticsRepository,
     private val dataStoreManager: DataStoreManager,
 ) : BaseViewModel() {
     private val mutationBus: LibraryMutationBus by inject()
@@ -86,6 +91,12 @@ class ArtistViewModel(
     val likedSongCount: StateFlow<Int> = _likedSongCount
     private var likedSongsJob: Job? = null
 
+    // "You and <artist>": this listener's own plays of the artist, on every device. Null while local
+    // tracking is off or nothing of the artist was played.
+    private val _artistListening: MutableStateFlow<ArtistYou?> = MutableStateFlow(null)
+    val artistListening: StateFlow<ArtistYou?> = _artistListening
+    private var artistListeningJob: Job? = null
+
     private var _followed: MutableStateFlow<Boolean> = MutableStateFlow(false)
     var followed: StateFlow<Boolean> = _followed
 
@@ -102,6 +113,25 @@ class ArtistViewModel(
     private val _artistMvs: MutableStateFlow<List<Track>> = MutableStateFlow(emptyList())
     val artistMvs: StateFlow<List<Track>> = _artistMvs
     private var artistMvsJob: Job? = null
+
+    /** Plays the artist's most played song the way a Popular row plays one: as its radio. */
+    fun playTopSong(
+        song: SongEntity,
+        playlistName: String,
+    ) {
+        val track = song.toTrack()
+        setQueueData(
+            QueueData.Data(
+                listTracks = arrayListOf(track),
+                firstPlayedTrack = track,
+                playlistId = "RDAMVM${song.videoId}",
+                playlistName = playlistName,
+                playlistType = PlaylistType.RADIO,
+                continuation = null,
+            ),
+        )
+        loadMediaItem(track, type = Config.SONG_CLICK)
+    }
 
     fun browseArtist(channelId: String) {
         _artistScreenState.value = Loading
@@ -127,6 +157,32 @@ class ArtistViewModel(
         likedSongsJob =
             viewModelScope.launch {
                 songRepository.getLikedSongsByArtist(channelId).collect { _likedSongCount.value = it.size }
+            }
+        // Started here and not in init: only now is the artist known.
+        _artistListening.value = null
+        artistListeningJob?.cancel()
+        artistListeningJob =
+            viewModelScope.launch {
+                combine(
+                    dataStoreManager.localTrackingEnabled,
+                    analyticsRepository.getArtistListening(channelId),
+                    analyticsRepository.getArtistTopSong(channelId),
+                ) { tracking, listening, top -> Triple(tracking, listening, top) }
+                    .collectLatest { (tracking, listening, top) ->
+                        if (tracking != DataStoreManager.TRUE || listening.plays <= 0) {
+                            _artistListening.value = null
+                            return@collectLatest
+                        }
+                        val topSong = top?.let { songRepository.getSongById(it.videoId).firstOrNull() }
+                        _artistListening.value =
+                            ArtistYou(
+                                plays = listening.plays,
+                                seconds = listening.seconds,
+                                firstPlayed = listening.firstPlayed?.date,
+                                topSong = topSong,
+                                topSongPlays = top?.playCount ?: 0,
+                            )
+                    }
             }
         viewModelScope.launch {
             artistRepository.getArtistData(channelId).collect { browse ->
@@ -457,3 +513,12 @@ sealed class ArtistScreenState(
         message: String,
     ) : ArtistScreenState(message = message)
 }
+
+/** "You and <artist>" on the artist page. [firstPlayed] is the day of the first play. */
+data class ArtistYou(
+    val plays: Int,
+    val seconds: Long,
+    val firstPlayed: LocalDate?,
+    val topSong: SongEntity?,
+    val topSongPlays: Int,
+)

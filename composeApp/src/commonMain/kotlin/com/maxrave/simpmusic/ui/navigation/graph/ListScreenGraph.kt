@@ -41,7 +41,7 @@ fun NavGraphBuilder.listScreenGraph(
     innerPadding: PaddingValues,
     navController: NavController,
 ) {
-    composable<AlbumDestination> { entry ->
+    screen<AlbumDestination> { entry ->
         val data = entry.toRoute<AlbumDestination>()
         ForceDarkContent {
             AlbumScreen(
@@ -50,7 +50,7 @@ fun NavGraphBuilder.listScreenGraph(
             )
         }
     }
-    composable<ArtistDestination> { entry ->
+    screen<ArtistDestination> { entry ->
         val data = entry.toRoute<ArtistDestination>()
         ForceDarkContent {
             ArtistScreen(
@@ -59,7 +59,7 @@ fun NavGraphBuilder.listScreenGraph(
             )
         }
     }
-    composable<LocalPlaylistDestination> { entry ->
+    screen<LocalPlaylistDestination> { entry ->
         val data = entry.toRoute<LocalPlaylistDestination>()
         ForceDarkContent {
             LocalPlaylistScreen(
@@ -68,7 +68,7 @@ fun NavGraphBuilder.listScreenGraph(
             )
         }
     }
-    composable<MoreAlbumsDestination> { entry ->
+    screen<MoreAlbumsDestination> { entry ->
         val data = entry.toRoute<MoreAlbumsDestination>()
         MoreAlbumsScreen(
             innerPadding = innerPadding,
@@ -138,7 +138,7 @@ fun NavGraphBuilder.listScreenGraph(
             title = data.title,
         )
     }
-    composable<PlaylistDestination> { entry ->
+    screen<PlaylistDestination> { entry ->
         val data = entry.toRoute<PlaylistDestination>()
         ForceDarkContent {
             PlaylistScreen(
@@ -148,7 +148,7 @@ fun NavGraphBuilder.listScreenGraph(
             )
         }
     }
-    composable<PodcastDestination> { entry ->
+    screen<PodcastDestination> { entry ->
         val data = entry.toRoute<PodcastDestination>()
         ForceDarkContent {
             PodcastScreen(
