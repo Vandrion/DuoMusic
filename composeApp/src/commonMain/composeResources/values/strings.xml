@@ -779,6 +779,7 @@
     <string name="gemini">Gemini</string>
     <string name="deepseek">DeepSeek</string>
     <string name="zhipu">Zhipu AI (GLM)</string>
+    <string name="kimi_code">Kimi Code (Moonshot AI)</string>
     <string name="openai_api_compatible">Custom OpenAI Compatible</string>
     <string name="ai_api_key">Your AI API Key</string>
     <string name="invalid_api_key">Invalid API key</string>

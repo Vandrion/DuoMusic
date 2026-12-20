@@ -567,6 +567,7 @@ import simpmusic.composeapp.generated.resources.version_format
 import simpmusic.composeapp.generated.resources.warning
 import simpmusic.composeapp.generated.resources.weekly
 import simpmusic.composeapp.generated.resources.zhipu
+import simpmusic.composeapp.generated.resources.kimi_code
 import simpmusic.composeapp.generated.resources.what_segments_will_be_skipped
 import simpmusic.composeapp.generated.resources.youtube_account
 import simpmusic.composeapp.generated.resources.youtube_subtitle_language
@@ -2337,8 +2338,7 @@ fun SettingScreen(
                             DataStoreManager.AI_PROVIDER_GEMINI -> stringResource(Res.string.gemini)
                             DataStoreManager.AI_PROVIDER_DEEPSEEK -> stringResource(Res.string.deepseek)
                             DataStoreManager.AI_PROVIDER_ZHIPU -> stringResource(Res.string.zhipu)
-                            "anthropic" -> "Anthropic"
-                            "xai" -> "xAI (Grok)"
+                            DataStoreManager.AI_PROVIDER_KIMI_CODE -> stringResource(Res.string.kimi_code)
                             DataStoreManager.AI_PROVIDER_CUSTOM_OPENAI -> stringResource(Res.string.openai_api_compatible)
                             else -> stringResource(Res.string.unknown)
                         },
@@ -2348,20 +2348,20 @@ fun SettingScreen(
                                 title = runBlocking { getString(Res.string.ai_provider) },
                                 selectOne =
                                     SettingAlertState.SelectData(
-                                        // 全量供应商:固定三家(OpenAI/Gemini/智谱)+上游 9 家预设
-                                        // (OpenRouter/Groq/DeepSeek/Mistral/xAI/Together/Fireworks/Cerebras/Anthropic)
-                                        // +OpenAI 兼容自定义端点(2026-11-29 用户问「只有 4 家」后换掉 fork 硬编码 5 项)
-                                        // 用户定案 7 家(2026-11-29):OpenAI/Gemini/Anthropic/xAI/智谱/DeepSeek/自定义兼容
+                                        // 供应商清单=OpenAI/Gemini/智谱/Kimi Code/DeepSeek/自定义兼容 六家
+                                        // (2026-12-20 用户定案:Anthropic 与 xAI 两项不要了——它们只在上游有预设、
+                                        // fork 没给默认档,选了还得手填模型;AIHost 枚举条目保留供 core 编译面与
+                                        // 上游合并,只是不再出现在选择器里;2026-11-29 曾定为含这两家的 7 家)
                                         listSelect =
                                             listOf(
                                                 (aiProvider == DataStoreManager.AI_PROVIDER_OPENAI) to
                                                     runBlocking { getString(Res.string.openai) },
                                                 (aiProvider == DataStoreManager.AI_PROVIDER_GEMINI) to
                                                     runBlocking { getString(Res.string.gemini) },
-                                                (aiProvider == "anthropic") to "Anthropic",
-                                                (aiProvider == "xai") to "xAI (Grok)",
                                                 (aiProvider == DataStoreManager.AI_PROVIDER_ZHIPU) to
                                                     runBlocking { getString(Res.string.zhipu) },
+                                                (aiProvider == DataStoreManager.AI_PROVIDER_KIMI_CODE) to
+                                                    runBlocking { getString(Res.string.kimi_code) },
                                                 (aiProvider == DataStoreManager.AI_PROVIDER_DEEPSEEK) to
                                                     runBlocking { getString(Res.string.deepseek) },
                                                 (aiProvider == DataStoreManager.AI_PROVIDER_CUSTOM_OPENAI) to
@@ -2375,9 +2375,8 @@ fun SettingScreen(
                                             buildMap {
                                                 put(runBlocking { getString(Res.string.openai) }, DataStoreManager.AI_PROVIDER_OPENAI)
                                                 put(runBlocking { getString(Res.string.gemini) }, DataStoreManager.AI_PROVIDER_GEMINI)
-                                                put("Anthropic", "anthropic")
-                                                put("xAI (Grok)", "xai")
                                                 put(runBlocking { getString(Res.string.zhipu) }, DataStoreManager.AI_PROVIDER_ZHIPU)
+                                                put(runBlocking { getString(Res.string.kimi_code) }, DataStoreManager.AI_PROVIDER_KIMI_CODE)
                                                 put(runBlocking { getString(Res.string.deepseek) }, DataStoreManager.AI_PROVIDER_DEEPSEEK)
                                                 put(runBlocking { getString(Res.string.openai_api_compatible) }, DataStoreManager.AI_PROVIDER_CUSTOM_OPENAI)
                                             }
@@ -2427,8 +2426,7 @@ fun SettingScreen(
                         DataStoreManager.AI_PROVIDER_GEMINI -> AIHost.GEMINI.defaultModelId
                         DataStoreManager.AI_PROVIDER_DEEPSEEK -> AIHost.DEEPSEEK.defaultModelId
                         DataStoreManager.AI_PROVIDER_ZHIPU -> AIHost.ZHIPU.defaultModelId
-                        "anthropic" -> AIHost.ANTHROPIC.defaultModelId
-                        "xai" -> AIHost.XAI.defaultModelId
+                        DataStoreManager.AI_PROVIDER_KIMI_CODE -> AIHost.KIMI_CODE.defaultModelId
                         else -> AIHost.CUSTOM_OPENAI.defaultModelId
                     }
                 SettingItem(

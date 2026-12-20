@@ -969,6 +969,7 @@ DuoMusic</string>
     <string name="lyrics_sync_provider_footer">%1$s • %2$s</string>
     <string name="deepseek">DeepSeek</string>
     <string name="zhipu">Zhipu AI (GLM)</string>
+    <string name="kimi_code">Kimi Code (Moonshot AI)</string>
     <string name="ai_api_key_message">AI 제공자가 발급한 API 키를 입력하세요. 키는 이 기기에만 저장됩니다.</string>
     <string name="fetch_models_failed">모델 목록을 가져오지 못했습니다: %1$s</string>
     <string name="no_models_found">모델이 없습니다</string>

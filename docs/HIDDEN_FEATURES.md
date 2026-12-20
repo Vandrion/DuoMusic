@@ -93,3 +93,14 @@
 3. CLAUDE.md 的 Auto-Update Rule 照常适用；本表是其"UI 收缩"维度的明细账。
 
 | 上游 2.7.0 自选应用图标（Liquid Glass/Old-school/Minimalism 亮暗/Pixel 五款） | `SHOW_APP_ICON_SETTINGS = false`（入口隐藏;预览网格选择器代码保留编译） | `SettingScreen.kt`（常量区+user_interface 组内行）;素材=上游 SimpMusic 品牌五款（2026-11-29 定案沿用上游,DuoMusic 重设计稿未采纳） | 2026-11-28 预览临时恢复 → 2026-11-29 入口再隐藏 | 素材齐备后改 `true` 即恢复（带预览网格）;expect/actual AppIcon 代码全保留 |
+
+## 六、2026-12 上游 2.8/2.9 验收轮拆除 + AI 供应商清单收缩
+
+| 功能 | 处置 | 位置 | 时间/提交 | 恢复方法 |
+| --- | --- | --- | --- | --- |
+| 设置行"关注同步到 YouTube"（上游 sync_follow_to_youtube） | **删除**：fork 的关注本就是云端态，无本地数据可同步；VM 三件套+init+设置行全拆 | `SettingScreen.kt` / `SettingsViewModel.kt` | 2026-12-18，主仓 7b8a7946 | 回溯 git；上游侧同名字符串/管线未合入 |
+| 设置行"仅播放已下载的音乐"（上游 offline-only） | **行拆（管线休眠）**：设置行与 VM 状态删除，DataStore 键 `NetworkPrefs.OFFLINE_ONLY` 与上游的离线管线保留编译、默认关 | `SettingScreen.kt` / `SettingsViewModel.kt` | 2026-12-18，主仓 7b8a7946 | 把设置行与 VM 状态加回（管线仍在） |
+| 设置行"跳过不喜欢的歌曲"（上游 skip-disliked） | **行拆（管线休眠）**：同上，管线保留默认关 | `SettingScreen.kt` / `SettingsViewModel.kt` | 2026-12-18，主仓 7b8a7946 | 把设置行与 VM 状态加回 |
+| 上游"帮助与反馈"sheet（HelpFeedbackSheet）+ 头像菜单入口 | **删除**：上游社区渠道（Discord/博客等）对 fork 不适用。⚠️本表上方"开屏推广弹窗"一行里"Help & Feedback 已采纳保留"的说法自本次起作废 | `HomeScreen.kt`（头像菜单项）/ sheet 组件 | 2026-12-18，主仓 7b8a7946 | 回溯 git |
+| 播放页 ⊕"加入 YouTube 已喜欢"按钮（四主题） | **删除**：fork 的单一红心已承担云端喜欢开关，⊕无独立功能价值；契约层 likeStatus/youTubeLikePending/onAddToYouTubeLiked 三字段与 `SharedViewModel.addToYouTubeLiked` 连带剥除（`setYouTubeLikeStatusFor` 保留，dislike 链路共用） | `NowPlayingScreen.kt` + `NowPlayingContent{M3Expressive,SoundCloud,Spotify}.kt` + `AppleMusicShared.kt` + `YouTubeLikedGlyph.kt`（已删） | 2026-12-18，主仓 ac2c858f | 回溯 git |
+| AI 供应商选择器里的 **Anthropic** 与 **xAI (Grok)** 两项 | **隐藏（管线保留）**：从供应商选择器、名称映射、默认模型映射中移除；core `AIHost.ANTHROPIC/XAI` 枚举与上游的 responseFormat 路由保留（上游合并面）。两家在上游只带预设端点、fork 没给默认档，选了还得手填模型 | `SettingScreen.kt` AI 分组（供应商行弹窗 listSelect / keyByName / 副标题 when / `aiProviderDefaultModel` when） | 2026-12-20 用户定案"不要了"（2026-11-29 曾定为含这两家的 7 家；现行 6 家=OpenAI/Gemini/智谱/Kimi Code/DeepSeek/自定义兼容） | 四处 `when`/列表各加回两项即可；若存量设备存有 `anthropic`/`xai`，取流仍走 core 旧路，但设置页供应商名会显示"未知" |
