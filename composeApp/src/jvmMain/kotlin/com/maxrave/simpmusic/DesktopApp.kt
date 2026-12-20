@@ -37,7 +37,7 @@ import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.handler.ToastType
 import com.maxrave.domain.notification.DesktopNotificationManager
 import com.maxrave.domain.repository.LibrarySyncHostRepository
-import com.maxrave.data.io.getHomeFolderPath
+import com.maxrave.data.io.getAppDataFolderPath
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.di.viewModelModule
 import com.maxrave.simpmusic.expect.DesktopFullscreen
@@ -234,7 +234,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
         return
     }
     // Past the guard on purpose: a second instance must not open the same log files.
-    Logger.enableFileLogging(getHomeFolderPath(listOf(".simpmusic", "logs")))
+    Logger.enableFileLogging(getAppDataFolderPath(listOf("logs")))
 
     // First instance only: deliver our own deep link (non-macOS passes URI via args).
     if (!isMacOS) {
@@ -674,10 +674,10 @@ private fun machineId(): String? {
     return MessageDigest.getInstance("SHA-256").digest(raw.toByteArray()).joinToString("") { "%02x".format(it) }
 }
 
-/** A random id written once to ~/.simpmusic/installation_id, so a machine whose OS gives no id still has one. Null only if the file cannot be written. */
+/** A random id written once to ~/.duomusic/installation_id, so a machine whose OS gives no id still has one. Null only if the file cannot be written. */
 private fun storedInstallationId(): String? =
     runCatching {
-        val file = File(getHomeFolderPath(listOf(".simpmusic")), "installation_id")
+        val file = File(getAppDataFolderPath(), "installation_id")
         file.takeIf { it.exists() }?.readText()?.trim()?.takeIf { it.isNotEmpty() }
             ?: UUID.randomUUID().toString().also {
                 file.parentFile?.mkdirs()

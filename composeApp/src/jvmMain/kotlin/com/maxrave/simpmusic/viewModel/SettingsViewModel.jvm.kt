@@ -3,7 +3,7 @@ package com.maxrave.simpmusic.viewModel
 import com.eygraber.uri.Uri
 import com.maxrave.common.DB_NAME
 import com.maxrave.common.SETTINGS_FILENAME
-import com.maxrave.data.io.getHomeFolderPath
+import com.maxrave.data.io.getAppDataFolderPath
 import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.CommonRepository
 import com.maxrave.logger.Logger
@@ -50,7 +50,7 @@ actual suspend fun restoreNative(
             Logger.d("BackupRestore", "Processing entry: ${entry.name}")
             when {
                 entry.name == "$SETTINGS_FILENAME.preferences_pb" -> {
-                    File(getHomeFolderPath(listOf(".simpmusic")), "$SETTINGS_FILENAME.preferences_pb")
+                    File(getAppDataFolderPath(), "$SETTINGS_FILENAME.preferences_pb")
                         .outputStream()
                         .use { outputStream ->
                             inputStream.copyTo(outputStream)
@@ -99,7 +99,7 @@ actual suspend fun backupNative(
 ) {
     FileOutputStream(File(uri.toString())).use {
         it.buffered().zipOutputStream().use { outputStream ->
-            File(getHomeFolderPath(listOf(".simpmusic")), "$SETTINGS_FILENAME.preferences_pb")
+            File(getAppDataFolderPath(), "$SETTINGS_FILENAME.preferences_pb")
                 .inputStream()
                 .buffered()
                 .use { inputStream ->
