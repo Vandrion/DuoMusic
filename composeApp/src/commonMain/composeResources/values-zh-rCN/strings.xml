@@ -1608,6 +1608,15 @@
   <string name="media_quality_mobile_footer">「移动网络」指运营商会计费的网络，热点也算。</string>
   <string name="smaller_artwork_mobile">移动网络下使用小封面</string>
   <string name="smaller_artwork_mobile_description">按实际显示尺寸加载封面</string>
+  <!-- fork:媒体音质页(紧凑矩阵) -->
+  <string name="media_quality_section_audio">音频</string>
+  <string name="media_quality_section_video">视频</string>
+  <string name="media_quality_section_download">下载</string>
+  <string name="media_quality_wifi">Wi-Fi</string>
+  <string name="media_quality_mobile">移动网络</string>
+  <string name="media_quality_streaming">在线播放</string>
+  <string name="media_quality_video_shared_note">YouTube 视频与网易云 MV 共用这组设置。</string>
+  <string name="media_quality_download_fold_note">两个音源共用。YouTube 歌曲按档位折算：标准、较高约 129 kbps，其余 256 kbps（需 YT Premium）。</string>
   <string name="secure_dns">加密 DNS</string>
   <string name="secure_dns_description">域名解析改走 HTTPS，不经过网络的明文 DNS。</string>
   <string name="secure_dns_off">关闭</string>

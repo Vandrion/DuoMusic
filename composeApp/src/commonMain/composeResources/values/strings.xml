@@ -680,6 +680,15 @@
     <string name="media_quality_mobile_footer">Mobile data means a network your phone meters, hotspots included.</string>
     <string name="smaller_artwork_mobile">Smaller artwork on mobile data</string>
     <string name="smaller_artwork_mobile_description">Loads artwork at the size it is shown</string>
+    <!-- fork:媒体音质页(紧凑矩阵) -->
+    <string name="media_quality_section_audio">Audio</string>
+    <string name="media_quality_section_video">Video</string>
+    <string name="media_quality_section_download">Download</string>
+    <string name="media_quality_wifi">Wi-Fi</string>
+    <string name="media_quality_mobile">Mobile data</string>
+    <string name="media_quality_streaming">Streaming</string>
+    <string name="media_quality_video_shared_note">YouTube videos and NetEase MVs share these.</string>
+    <string name="media_quality_download_fold_note">Shared by both sources. A YouTube song is folded onto a tier: Standard and Higher play at about 129 kbps, the rest at 256 kbps (YT Premium).</string>
     <string name="secure_dns">Secure DNS</string>
     <string name="secure_dns_description">Looks up addresses over HTTPS instead of your network's DNS.</string>
     <string name="secure_dns_off">Off</string>

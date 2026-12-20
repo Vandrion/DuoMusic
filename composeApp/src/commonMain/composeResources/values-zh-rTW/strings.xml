@@ -1609,6 +1609,15 @@ DuoMusic</string>
   <string name="media_quality_mobile_footer">「行動網路」指電信業者計費的網路，熱點也算。</string>
   <string name="smaller_artwork_mobile">行動網路下使用小封面</string>
   <string name="smaller_artwork_mobile_description">按實際顯示尺寸載入封面</string>
+  <!-- fork:媒體音質頁(緊湊矩陣) -->
+  <string name="media_quality_section_audio">音訊</string>
+  <string name="media_quality_section_video">影片</string>
+  <string name="media_quality_section_download">下載</string>
+  <string name="media_quality_wifi">Wi-Fi</string>
+  <string name="media_quality_mobile">行動網路</string>
+  <string name="media_quality_streaming">線上播放</string>
+  <string name="media_quality_video_shared_note">YouTube 影片與網易雲 MV 共用這組設定。</string>
+  <string name="media_quality_download_fold_note">兩個音源共用。YouTube 歌曲按檔位折算：標準、較高約 129 kbps，其餘 256 kbps（需 YT Premium）。</string>
   <string name="secure_dns">加密 DNS</string>
   <string name="secure_dns_description">網域名稱解析改走 HTTPS，不經過網路的明文 DNS。</string>
   <string name="secure_dns_off">關閉</string>

@@ -611,9 +611,8 @@ import simpmusic.composeapp.generated.resources.offline_only
 import simpmusic.composeapp.generated.resources.offline_only_description
 import com.maxrave.simpmusic.ui.navigation.destination.home.MediaQualityDestination
 import simpmusic.composeapp.generated.resources.media_quality
-import simpmusic.composeapp.generated.resources.media_quality_summary
-import simpmusic.composeapp.generated.resources.media_quality_summary_desktop
 import simpmusic.composeapp.generated.resources.media_quality_kbps
+import simpmusic.composeapp.generated.resources.media_quality_section_download
 import simpmusic.composeapp.generated.resources.quality
 import simpmusic.composeapp.generated.resources.video_download_quality
 import simpmusic.composeapp.generated.resources.video_quality
@@ -699,12 +698,9 @@ fun SettingScreen(
     val location by viewModel.location.collectAsStateWithLifecycle()
     val librarySyncState by viewModel.librarySyncState.collectAsStateWithLifecycle()
     val quality by viewModel.quality.collectAsStateWithLifecycle()
-    val videoQuality by viewModel.videoQuality.collectAsStateWithLifecycle()
-    val downloadQuality by viewModel.downloadQuality.collectAsStateWithLifecycle()
     val autoDownloadLikedSongs by viewModel.autoDownloadLikedSongs.collectAsStateWithLifecycle()
     val smartDownloadsEnabled by viewModel.smartDownloadsEnabled.collectAsStateWithLifecycle()
     val smartDownloadsCount by viewModel.smartDownloadsCount.collectAsStateWithLifecycle()
-    val videoDownloadQuality by viewModel.videoDownloadQuality.collectAsStateWithLifecycle()
     // 文件式下载(第二代)分区
     val audioDownloadQuality by viewModel.audioDownloadQuality.collectAsStateWithLifecycle()
     val downloadFileNameFormat by viewModel.downloadFileNameFormat.collectAsStateWithLifecycle()
@@ -768,7 +764,6 @@ fun SettingScreen(
     val secureDnsProvider by viewModel.secureDnsProvider.collectAsStateWithLifecycle()
     val secureDnsCustomUrl by viewModel.secureDnsCustomUrl.collectAsStateWithLifecycle()
     val offlineOnly by viewModel.offlineOnly.collectAsStateWithLifecycle()
-    val mobileQuality by viewModel.mobileQuality.collectAsStateWithLifecycle()
     val autoCheckUpdate by viewModel.autoCheckUpdate.collectAsStateWithLifecycle()
     val aiProvider by viewModel.aiProvider.collectAsStateWithLifecycle()
     // Stored provider → its name, in the order the picker lists them: OpenAI and Gemini, the presets,
@@ -1568,21 +1563,17 @@ fun SettingScreen(
                         )
                     },
                 )
-                // 上游媒体音质页入口:按网络档(Wi-Fi/移动网络)分别定音/视频/下载音质,
-                // 与上面两行即时选择器并存——细粒度调节进页面,快捷切换留在本页
+                // 媒体音质页入口(页面=按音源×网络的紧凑矩阵,音频/视频/下载音质全在里面;旧的
+                // 音质/视频质量/下载音质/下载视频质量四行已并入)。副标题 = 三组音频的现值:
+                // YouTube 在线 kbps · 网易云档位 · 下载档位。
                 SettingItem(
                     title = stringResource(Res.string.media_quality),
                     subtitle =
-                        if (getPlatform() == Platform.Desktop) {
-                            stringResource(Res.string.media_quality_summary_desktop, kbpsLabel(quality), kbpsLabel(downloadQuality))
-                        } else {
-                            stringResource(
-                                Res.string.media_quality_summary,
-                                kbpsLabel(quality),
-                                kbpsLabel(mobileQuality.ifEmpty { quality }),
-                                kbpsLabel(downloadQuality),
-                            )
-                        },
+                        listOf(
+                            "YouTube Music ${kbpsLabel(quality)}",
+                            stringResource(Res.string.netease) + " " + neteaseTierName(neteaseTierLabel(neteaseQuality)),
+                            stringResource(Res.string.media_quality_section_download) + " " + neteaseTierName(neteaseTierLabel(audioDownloadQuality)),
+                        ).joinToString(" · "),
                     smallSubtitle = true,
                     onClick = { navController.navigate(MediaQualityDestination) },
                 )
@@ -1818,42 +1809,8 @@ fun SettingScreen(
                     subtitle = stringResource(Res.string.manage_your_netease_account),
                     onClick = { showNeteaseAccountDialog = true },
                 )
-                // 与 YTM 音质同款 SettingAlertState 单选弹框
-                val qualityLabelToKey =
-                    NETEASE_QUALITY_OPTIONS.entries.associate { (key, res) ->
-                        runBlocking { getString(res) } to key
-                    }
-                SettingItem(
-                    title = stringResource(Res.string.quality),
-                    subtitle =
-                        NETEASE_QUALITY_OPTIONS[neteaseQuality]?.let { stringResource(it) }
-                            ?: stringResource(Res.string.netease_quality_exhigh),
-                    smallSubtitle = true,
-                    isEnable = neteaseLoggedIn,
-                    onClick = {
-                        viewModel.setAlertData(
-                            SettingAlertState(
-                                title = runBlocking { getString(Res.string.netease_quality) },
-                                selectOne =
-                                    SettingAlertState.SelectData(
-                                        listSelect =
-                                            NETEASE_QUALITY_OPTIONS.entries.map { (key, res) ->
-                                                (key == neteaseQuality) to runBlocking { getString(res) }
-                                            },
-                                    ),
-                                confirm =
-                                    runBlocking { getString(Res.string.change) } to { state ->
-                                        qualityLabelToKey[state.selectOne?.getSelected()]?.let {
-                                            viewModel.setNeteaseQuality(it)
-                                        }
-                                    },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
-                            ),
-                        )
-                    },
-                )
-                // 网易下载音质项已删(2026-10 文件式下载统一到"下载音质"三档,
-                // 旧值经 DataStore 读时惰性迁移)
+                // 网易音质(Wi-Fi/移动网络两档)已并入「媒体音质」页的网易云行(2026-12-20);
+                // 网易下载音质项此前已删(文件式下载统一读 audioDownloadQuality,同样在该页)
                 SettingItem(
                     title = stringResource(Res.string.netease_play_report),
                     subtitle = stringResource(Res.string.netease_play_report_description),
@@ -4490,7 +4447,7 @@ internal fun SettingTopBar(
  * Only dismissible once the import has finished — cancelling mid-write would leave the database
  * half-populated with no way to tell the user which half.
  */
-/** 网易音质 8 档(在线"音质"与"下载音质"共用,降序;值=NeteaseQuality name,直传取流) */
+/** 网易音质 8 档(在线 Wi-Fi/移动网络/下载三处共用,降序;值=NeteaseQuality name,直传取流)——页面在 MediaQualityScreen */
 internal val NETEASE_QUALITY_OPTIONS =
     linkedMapOf(
         "JYMASTER" to Res.string.netease_quality_jymaster,
@@ -4864,7 +4821,7 @@ private fun ColumnScope.ToneEffectRow(
 
 /** "256 kbps" for a stored audio-quality label, the label itself when it names no rate. */
 @Composable
-private fun kbpsLabel(label: String?): String {
+internal fun kbpsLabel(label: String?): String {
     val normalized = QUALITY.normalize(label)
     // iOS plays each step's AAC rendition (see ITAG.aacStepOf), whose rate the label does not carry.
     val kbps = if (getPlatform() == Platform.iOS) ITAG.aacKbpsOf(QUALITY.itagOf(normalized)) else qualityKbps(normalized)
