@@ -532,6 +532,8 @@ fun LibraryScreen(
                     likedPlaylistId = neteaseLikedPlaylistId,
                     onUnsubscribePlaylist = { viewModel.unsubscribeNeteasePlaylist(it) },
                     onDeletePlaylist = { viewModel.deleteNeteasePlaylist(it) },
+                    // 分区标题行尾 + 号新建入口(2026-12-20 用户定案恢复;管线一直在)
+                    onCreatePlaylist = { viewModel.createNeteasePlaylistInLibrary(it) },
                     onUnsubscribeAlbum = { viewModel.unsubscribeNeteaseAlbum(it) },
                     subscribedMv = subscribedMvSummary,
                     cloudDiskEntry = cloudDiskEntry,

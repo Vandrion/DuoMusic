@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -73,6 +74,7 @@ import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.HomeItemContentPlaylist
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.icon.Cloud
+import com.maxrave.simpmusic.ui.icon.PlaylistAdd
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.list.MvListDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
@@ -94,6 +96,7 @@ import simpmusic.composeapp.generated.resources.followed
 import simpmusic.composeapp.generated.resources.track_count_short
 import simpmusic.composeapp.generated.resources.collected_playlists
 import simpmusic.composeapp.generated.resources.created_playlists
+import simpmusic.composeapp.generated.resources.create_new_playlist
 import simpmusic.composeapp.generated.resources.unsubscribe_album_message
 import simpmusic.composeapp.generated.resources.unsubscribe_album_title
 import simpmusic.composeapp.generated.resources.unsubscribe_playlist_message
@@ -123,6 +126,8 @@ internal fun LibraryNeteaseTab(
     likedPlaylistId: String? = null,
     onUnsubscribePlaylist: (playlistId: String) -> Unit = {},
     onDeletePlaylist: (playlistId: String) -> Unit = {},
+    /** 分区标题行尾 + 号:命名弹窗→建隐私歌单(VM 管成功 toast+本地插入) */
+    onCreatePlaylist: (name: String) -> Unit = {},
     onUnsubscribeAlbum: (albumId: String) -> Unit = {},
     /** 收藏的 MV 概要(count+前 3 支封面);null=尚未拉取(卡暂不显示,拉完即常驻) */
     subscribedMv: Pair<Int, List<String>>? = null,
@@ -139,6 +144,7 @@ internal fun LibraryNeteaseTab(
     var unsubscribePlaylistTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
     var deletePlaylistTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
     var unsubscribeAlbumTarget by remember { mutableStateOf<AlbumsResult?>(null) }
+    var showCreateDialog by remember { mutableStateOf(false) }
     val state = rememberLazyGridState()
     state.scrollReportingEffect(onScrolling)
     val pullToRefreshState = rememberPullToRefreshState()
@@ -316,13 +322,27 @@ internal fun LibraryNeteaseTab(
                             }
                         }
                     }
-                    // "创建的歌单"分区:大 tile 网格(2026-11-28 三轮还原)。
-                    // "新建歌单"入口 tile 已删(2026-11-28 四轮用户定案);无自建歌单时
-                    // 整个分区隐藏(建单走歌曲菜单/多选"添加到歌单→新建")
+                    // "创建的歌单"分区:标题行尾 + 号新建入口(fork 2026-12-20 用户定案,取代
+                    // 11-28 四轮"tile 删除+空分区整段隐藏"——建单管线 createNeteasePlaylistInLibrary
+                    // 一直在,缺的只是入口;挂在标题行尾后分区头常驻,空账号也有建单入口)。
+                    // tile 仍按有内容才渲染
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "netease_created_header") {
+                        SectionHeader(
+                            stringResource(Res.string.created_playlists),
+                            trailing = {
+                                IconButton(onClick = { showCreateDialog = true }) {
+                                    Icon(
+                                        // 用户 2026-12-20 定案图案:歌单行+加号(Material playlist_add)
+                                        imageVector = SimpIcons.PlaylistAdd,
+                                        contentDescription = stringResource(Res.string.create_new_playlist),
+                                        tint = MaterialTheme.colorScheme.onBackground,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                            },
+                        )
+                    }
                     if (ownPlaylists.isNotEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "netease_created_header") {
-                            SectionHeader(stringResource(Res.string.created_playlists))
-                        }
                         items(ownPlaylists, key = { "netease_pl_${it.id}" }) { playlist ->
                             NeteasePlaylistTile(
                                 playlist = playlist,
@@ -415,24 +435,39 @@ internal fun LibraryNeteaseTab(
             onDismiss = { unsubscribeAlbumTarget = null },
         )
     }
+    // 新建歌单命名弹窗(共享三件套):点创建乐观关闭,toast+本地插入由 VM 管
+    if (showCreateDialog) {
+        CreatePlaylistDialog(
+            onCreate = onCreatePlaylist,
+            onDismiss = { showCreateDialog = false },
+        )
+    }
 }
 
-/** 分区标题:对齐网易主页行标题(headlineMedium);网格已统一 15dp 边距,行内不再水平 pad */
+/** 分区标题:对齐网易主页行标题(headlineMedium);网格已统一 15dp 边距,行内不再水平 pad。
+ *  [trailing]=标题行尾动作位("创建的歌单"的 + 新建钮),整行竖直居中 */
 @Composable
 private fun SectionHeader(
     title: String,
     modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
-    Text(
-        text = title,
-        style = typo().headlineMedium,
-        color = MaterialTheme.colorScheme.onBackground,
+    Row(
         modifier =
-            modifier.padding(
-                top = 10.dp,
-                bottom = 4.dp,
-            ),
-    )
+            modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = typo().headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        trailing?.invoke()
+    }
 }
 
 /** 歌单 tile(自建/收藏两分区共用,横滑货架 160dp 方卡):长按三分支——收藏=取消收藏,

@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color as GrafColor
+import com.maxrave.simpmusic.expect.hapticTapFeedback
 import com.maxrave.simpmusic.extension.angledGradientBackground
 import com.maxrave.simpmusic.ui.component.SheetSurface
 import com.maxrave.simpmusic.expect.ui.LocalAppBackdrop
@@ -124,6 +125,8 @@ internal fun CreatePlaylistDialog(
     val glassReady = LocalLiquidGlassEnabled.current && LocalAppBackdrop.current != null
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        // 弹窗是独立窗口,不经主窗口 Scaffold 的全局触感观察器,自己挂一个(2026-09-26 规则)
+        modifier = Modifier.hapticTapFeedback(),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor =
             if (glassReady) {
