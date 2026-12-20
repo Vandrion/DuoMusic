@@ -382,63 +382,63 @@ fun DesktopSidebar(
                         onSortChange = { alphabetical = it },
                     )
                 }
-            }
-            // fork:底部账户钮——桌面切源入口。常驻可发现(头像即"当前在哪个源"),
-            // 点开菜单二选一;未登录侧点击由 switchSource 统一 toast 引导。
-            var showAccountMenu by remember { mutableStateOf(false) }
-            HorizontalDivider(
-                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-            )
-            Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .clickable { showAccountMenu = true }
-                        .padding(horizontal = if (collapsed) 0.dp else 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.spacedBy(12.dp),
-                ) {
-                    val isNetease = selectedSource == MusicSource.NETEASE
-                    if (!accountAvatar.isNullOrBlank()) {
-                        AsyncImage(
-                            model = accountAvatar,
-                            contentDescription = null,
-                            modifier = Modifier.size(32.dp).clip(CircleShape),
-                        )
-                    } else {
-                        // 未登录(或头像未取到):当前源品牌图标兜底,同样表达"现在在哪个源"
-                        Box(
-                            Modifier.size(32.dp).clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = if (isNetease) SimpIcons.NeteaseCloudMusic else SimpIcons.YouTubeMusic,
+                // fork:底部账户钮——桌面切源入口。常驻可发现(头像即"当前在哪个源"),
+                // 点开菜单二选一;未登录侧点击由 switchSource 统一 toast 引导。
+                var showAccountMenu by remember { mutableStateOf(false) }
+                HorizontalDivider(
+                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                )
+                Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(24.dp))
+                            .clickable { showAccountMenu = true }
+                            .padding(horizontal = if (collapsed) 0.dp else 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.spacedBy(12.dp),
+                    ) {
+                        val isNetease = selectedSource == MusicSource.NETEASE
+                        if (!accountAvatar.isNullOrBlank()) {
+                            AsyncImage(
+                                model = accountAvatar,
                                 contentDescription = null,
-                                tint = if (isNetease) NeteaseBrandRed else YouTubeBrandRed,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(32.dp).clip(CircleShape),
+                            )
+                        } else {
+                            // 未登录(或头像未取到):当前源品牌图标兜底,同样表达"现在在哪个源"
+                            Box(
+                                Modifier.size(32.dp).clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = if (isNetease) SimpIcons.NeteaseCloudMusic else SimpIcons.YouTubeMusic,
+                                    contentDescription = null,
+                                    tint = if (isNetease) NeteaseBrandRed else YouTubeBrandRed,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                        if (!collapsed) {
+                            Text(
+                                text = if (isNetease) stringResource(Res.string.netease) else "YouTube Music",
+                                style = typo().bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
-                    if (!collapsed) {
-                        Text(
-                            text = if (isNetease) stringResource(Res.string.netease) else "YouTube Music",
-                            style = typo().bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    SourceSwitchMenu(
+                        expanded = showAccountMenu,
+                        onDismiss = { showAccountMenu = false },
+                        selectedSource = selectedSource,
+                        neteaseLoggedIn = neteaseLoggedIn,
+                        onSourceSelected = onSourceSelected,
+                    )
                 }
-                SourceSwitchMenu(
-                    expanded = showAccountMenu,
-                    onDismiss = { showAccountMenu = false },
-                    selectedSource = selectedSource,
-                    neteaseLoggedIn = neteaseLoggedIn,
-                    onSourceSelected = onSourceSelected,
-                )
             }
         }
     }
