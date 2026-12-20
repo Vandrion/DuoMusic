@@ -3462,7 +3462,8 @@ class SharedViewModel(
                     makeToast(_downloadFileProgress.value.errorMessage ?: getString(Res.string.error))
                     return@launch
                 }
-                val wanted = dataStoreManager.videoQuality.first().removeSuffix("p").toIntOrNull() ?: 720
+                // 下载走「视频·下载」档(与 YT 视频下载同 key);Wi-Fi 视频档只管在线播放
+                val wanted = dataStoreManager.videoDownloadQuality.first().removeSuffix("p").toIntOrNull() ?: 720
                 val candidates = brs.keys.filter { it in 240..1080 }.sorted()
                 val pick = candidates.lastOrNull { it <= wanted } ?: candidates.firstOrNull()
                 val url = pick?.let { brs[it] }
