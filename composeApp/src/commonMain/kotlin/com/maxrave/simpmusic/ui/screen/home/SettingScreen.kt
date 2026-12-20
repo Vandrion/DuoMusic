@@ -1563,20 +1563,6 @@ fun SettingScreen(
                         )
                     },
                 )
-                // 媒体音质页入口(页面=按音源×网络的紧凑矩阵,音频/视频/下载音质全在里面;旧的
-                // 音质/视频质量/下载音质/下载视频质量四行已并入)。副标题 = 三组音频的现值:
-                // YouTube 在线 kbps · 网易云档位 · 下载档位。
-                SettingItem(
-                    title = stringResource(Res.string.media_quality),
-                    subtitle =
-                        listOf(
-                            "YouTube Music ${kbpsLabel(quality)}",
-                            stringResource(Res.string.netease) + " " + neteaseTierName(neteaseTierLabel(neteaseQuality)),
-                            stringResource(Res.string.media_quality_section_download) + " " + neteaseTierName(neteaseTierLabel(audioDownloadQuality)),
-                        ).joinToString(" · "),
-                    smallSubtitle = true,
-                    onClick = { navController.navigate(MediaQualityDestination) },
-                )
                 SettingItem(
                     title = stringResource(Res.string.play_video_for_video_track_instead_of_audio_only),
                     subtitle = stringResource(Res.string.such_as_music_video_lyrics_video_podcasts_and_more),
@@ -1922,6 +1908,23 @@ fun SettingScreen(
         }
         item(key = "playback") {
             SettingGroup(title = stringResource(Res.string.playback)) {
+                // 媒体音质页入口(页面=按音源×网络的紧凑矩阵,音频/视频/下载音质全在里面;旧的
+                // 音质/视频质量/下载音质/下载视频质量四行已并入)。副标题 = 三组音频的现值:
+                // YouTube 在线 kbps · 网易云档位 · 下载档位。
+                // fork 2026-12-20 从「内容」组挪到「播放」组首行(用户定案:上游把它夹在
+                // 首选音轨语言与视频曲目之间,与语言/地区/代理混在一起不搭)。⚠️上游的该行仍在
+                // 「内容」组,合并时别让它在那边复活成第二行。
+                SettingItem(
+                    title = stringResource(Res.string.media_quality),
+                    subtitle =
+                        listOf(
+                            "YouTube Music ${kbpsLabel(quality)}",
+                            stringResource(Res.string.netease) + " " + neteaseTierName(neteaseTierLabel(neteaseQuality)),
+                            stringResource(Res.string.media_quality_section_download) + " " + neteaseTierName(neteaseTierLabel(audioDownloadQuality)),
+                        ).joinToString(" · "),
+                    smallSubtitle = true,
+                    onClick = { navController.navigate(MediaQualityDestination) },
+                )
                 SettingItem(
                     title = stringResource(Res.string.pause_when_muted),
                     subtitle = stringResource(Res.string.pause_when_muted_description),
