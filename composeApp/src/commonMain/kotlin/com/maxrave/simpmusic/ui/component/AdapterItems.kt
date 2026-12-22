@@ -1191,6 +1191,9 @@ fun HomeItemContentPlaylist(
                 modifier =
                     textWidth
                         .wrapContentHeight(align = Alignment.CenterVertically)
+                        // start=10 与标题同一边距(同 HomeItemVideo 副标题 2026-10-13 的修法:
+                        // 该行此前零 padding,作者名顶到卡左缘、比歌单/专辑名凸出 10dp)
+                        .padding(start = 10.dp)
                         .titleMarquee(
                             initialDelayMillis = 2000,
                             repeatDelayMillis = 2000,
@@ -1461,7 +1464,16 @@ fun HomeItemVideo(
             modifier =
                 Modifier
                     .padding(start = cardSidePadding, top = 10.dp, end = cardSidePadding, bottom = 6.dp)
-                    .heightIn(min = if (compactCards) 160.dp + cardTextBlockFloor() else 230.dp),
+                    // 主页货架的行高下限只对固定宽货架成立;网格单元(fillMaxWidth)的封面
+                    // 更矮,套用会留下 ~70dp 空白带(MV 网格页"每行空白太大"根因)——
+                    // 与 HomeItemContentPlaylist 的 fillMaxWidth guard 同款
+                    .then(
+                        if (fillMaxWidth) {
+                            Modifier
+                        } else {
+                            Modifier.heightIn(min = if (compactCards) 160.dp + cardTextBlockFloor() else 230.dp)
+                        },
+                    ),
         ) {
             val thumb = data.thumbnails.lastOrNull()?.url
             Box(Modifier.align(Alignment.CenterHorizontally)) {
