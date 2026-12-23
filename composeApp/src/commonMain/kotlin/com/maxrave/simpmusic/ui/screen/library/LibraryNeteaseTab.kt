@@ -444,31 +444,7 @@ internal fun LibraryNeteaseTab(
     }
 }
 
-/** 分区标题:对齐网易主页行标题(headlineMedium);网格已统一 15dp 边距,行内不再水平 pad。
- *  [trailing]=标题行尾动作位("创建的歌单"的 + 新建钮),整行竖直居中 */
-@Composable
-private fun SectionHeader(
-    title: String,
-    modifier: Modifier = Modifier,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(top = 10.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = title,
-            style = typo().headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        trailing?.invoke()
-    }
-}
+// 分区标题改用 LibraryPlaylistActions 的共享 SectionHeader(2026-12-23 两 tab 合一)
 
 /** 歌单 tile(自建/收藏两分区共用,横滑货架 160dp 方卡):长按三分支——收藏=取消收藏,
  *  自建非红心=删除,红心=无 */

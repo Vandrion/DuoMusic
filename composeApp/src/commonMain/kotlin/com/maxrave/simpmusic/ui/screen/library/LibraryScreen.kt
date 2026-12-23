@@ -507,6 +507,8 @@ fun LibraryScreen(
                     onRefresh = { viewModel.getYouTubeLibrary(force = true) },
                     onDeletePlaylist = { viewModel.deleteYouTubePlaylist(it) },
                     onUnsubscribePlaylist = { viewModel.unsubscribeYouTubePlaylist(it) },
+                    // 分区标题行尾 + 号新建入口(2026-12-23 对齐网易 tab;YT=空曲目建单)
+                    onCreatePlaylist = { viewModel.createYouTubePlaylistInLibrary(it) },
                     onScrolling = tabScrolling,
                     // 顶区卡片栈数据(follow 网易侧):收藏 hero=赞过的音乐,favoritePreview 兜底
                     favoritePreview = libraryOverview?.favorite,

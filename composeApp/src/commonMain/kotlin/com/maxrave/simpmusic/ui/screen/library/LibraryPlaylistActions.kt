@@ -190,6 +190,35 @@ internal fun CreatePlaylistDialog(
 }
 
 /**
+ * 库页云端 tab("您的网易云"/"您的 YouTube Music")分区标题,两 tab 同一份(原两份私有
+ * 拷贝已合并,防再漂移):小号大写标题+圆角卡内容,行尾 [trailing] 动作位挂
+ * "创建的歌单"的 + 新建钮(PlaylistAdd)。
+ */
+@Composable
+internal fun SectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = typo().headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        trailing?.invoke()
+    }
+}
+
+/**
  * 库页移除类操作的确认弹窗(取消收藏歌单/专辑、删除歌单共用,原 NeteaseUnsubscribeDialog
  * 提升共用——YT tab 对齐网易逻辑后两 tab 同款)。取消收藏不是删除,按钮文案用
  * [confirmLabel] 传"确认";真删除(自建歌单)走默认"删除"。

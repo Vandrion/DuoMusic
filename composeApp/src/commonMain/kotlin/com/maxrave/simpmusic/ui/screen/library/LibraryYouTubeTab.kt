@@ -5,6 +5,8 @@ import com.maxrave.domain.data.model.library.LibraryCollectionPreview
 import com.maxrave.simpmusic.ui.component.CollectionCard
 import com.maxrave.simpmusic.ui.component.WideCard
 import com.maxrave.simpmusic.ui.component.taste.libraryCardColor
+import com.maxrave.simpmusic.ui.icon.PlaylistAdd
+import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.list.FollowedArtistsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
@@ -33,6 +35,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -76,6 +80,7 @@ import simpmusic.composeapp.generated.resources.confirm
 import simpmusic.composeapp.generated.resources.followed
 import simpmusic.composeapp.generated.resources.collected_playlists
 import simpmusic.composeapp.generated.resources.created_playlists
+import simpmusic.composeapp.generated.resources.create_new_playlist
 import simpmusic.composeapp.generated.resources.delete_playlist_title
 import simpmusic.composeapp.generated.resources.delete_youtube_playlist_message
 import simpmusic.composeapp.generated.resources.no_YouTube_playlists
@@ -110,6 +115,8 @@ internal fun LibraryYouTubeTab(
     // 系统歌单(LM/SE)置顶行不参与。两端同一 playlist/delete 端点,语义由归属决定
     onDeletePlaylist: (playlistId: String) -> Unit = {},
     onUnsubscribePlaylist: (playlistId: String) -> Unit = {},
+    /** 分区标题行尾 + 号:命名弹窗→建 YT 空歌单(VM 管成功 toast+本地插入)——与网易 tab 同款 */
+    onCreatePlaylist: (name: String) -> Unit = {},
     onScrolling: (onTop: Boolean) -> Unit = {},
     // 顶区卡片栈数据(follow 网易侧逻辑,2026-11-28):收藏 hero=赞过的音乐(LM 歌单),
     // Replay Mix 卡,小卡行=稍后再听|已关注(云端订阅)。favoritePreview 仅在 LM 缺席时兜底;
@@ -123,6 +130,7 @@ internal fun LibraryYouTubeTab(
     // 长按目标:待确认删除(自建)/取消收藏(他人歌单)的写操作,均弹窗确认
     var deletePlaylistTarget by remember { mutableStateOf<PlaylistsResult?>(null) }
     var unsubscribePlaylistTarget by remember { mutableStateOf<PlaylistsResult?>(null) }
+    var showCreateDialog by remember { mutableStateOf(false) }
     val state = rememberLazyGridState()
     state.scrollReportingEffect(onScrolling)
     val pullToRefreshState = rememberPullToRefreshState()
@@ -298,10 +306,23 @@ internal fun LibraryYouTubeTab(
                         }
                     }
 
-                    // "创建的歌单"分区:网格。"新建歌单"入口 tile 已删(2026-11-28 四轮
-                    // 用户定案,follow 网易侧);建单走歌曲菜单/多选"添加到歌单→新建"
+                    // "创建的歌单"分区:标题行尾 + 号新建入口(fork 2026-12-23 用户定案:与
+                    // 网易 tab 同款同位;11-28 四轮曾删 tile);建 YT 空歌单走
+                    // createYouTubePlaylistInLibrary(toast+单体回读+事件即时插入)
                     item(span = { GridItemSpan(maxLineSpan) }, key = "yt_cloud_header") {
-                        SectionHeader(stringResource(Res.string.created_playlists))
+                        SectionHeader(
+                            stringResource(Res.string.created_playlists),
+                            trailing = {
+                                IconButton(onClick = { showCreateDialog = true }) {
+                                    Icon(
+                                        imageVector = SimpIcons.PlaylistAdd,
+                                        contentDescription = stringResource(Res.string.create_new_playlist),
+                                        tint = MaterialTheme.colorScheme.onBackground,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                            },
+                        )
                     }
                     items(playlistList, key = { "yt_${it.browseId}" }) { playlist ->
                         HomeItemContentPlaylist(
@@ -377,25 +398,17 @@ internal fun LibraryYouTubeTab(
             onDismiss = { unsubscribePlaylistTarget = null },
         )
     }
+    // 新建歌单命名弹窗(共享三件套):点创建乐观关闭,toast+本地插入由 VM 管
+    if (showCreateDialog) {
+        CreatePlaylistDialog(
+            onCreate = onCreatePlaylist,
+            onDismiss = { showCreateDialog = false },
+        )
+    }
 }
 
-/** 分区标题:与 LibraryNeteaseTab 同款(网格已统一 15dp 边距,行内不再水平 pad) */
-@Composable
-private fun SectionHeader(
-    title: String,
-    modifier: Modifier = Modifier,
-) {
-    Text(
-        text = title,
-        style = typo().headlineMedium,
-        color = MaterialTheme.colorScheme.onBackground,
-        modifier =
-            modifier.padding(
-                top = 10.dp,
-                bottom = 4.dp,
-            ),
-    )
-}
+// 分区标题改用 LibraryPlaylistActions 的共享 SectionHeader(2026-12-23 两 tab 合一;
+// "创建的歌单"行尾 + 钮与网易 tab 同款)
 
 /** 置顶系统歌单满行横卡(同网易 tab 红心行样式):封面 + 标题 + 创建者副标题 */
 @Composable
